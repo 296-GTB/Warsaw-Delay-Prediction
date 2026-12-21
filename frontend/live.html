@@ -1,0 +1,215 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warsaw Transit | Live Tracking</title>
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;font-family:Segoe UI,Arial,sans-serif;color:#14243b}
+header{background:#14243b;color:white;padding:22px 4%;display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+h1{font-size:24px;margin:0}
+header a{color:white;text-decoration:none;background:#2563eb;padding:11px 16px;border-radius:7px}
+main{max-width:1450px;margin:auto;padding:24px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.card,.panel{background:white;border:1px solid #dfe5ec;border-radius:12px;padding:20px}
+.card span{color:#64748b;font-size:14px}
+.card strong{display:block;font-size:30px;margin-top:8px}
+.filters{display:flex;align-items:end;gap:15px;flex-wrap:wrap;margin-bottom:17px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+select,input,button{padding:11px;border:1px solid #dfe5ec;border-radius:7px;background:white;font:inherit}
+button{background:#2563eb;color:white;cursor:pointer;border:none}
+#map{height:65vh;min-height:400px;border-radius:8px;background:#edf2f7}
+#status{font-size:13px;color:#64748b;margin:14px 0}
+.legend{display:flex;gap:20px;font-size:13px;margin:14px 0 0}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+.bus{background:#2563eb}
+.tram{background:#dc2626}
+@media(max-width:600px){
+ main{padding:12px}
+ .cards{gap:8px}
+ .card{padding:12px}
+ .card strong{font-size:24px}
+}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Warsaw Transit — Live Tracking</h1>
+    <a href="/dashboard">Delay predictions</a>
+</header>
+
+<main>
+
+<div class="cards">
+    <div class="card">
+        <span>Active vehicles</span>
+        <strong id="total">-</strong>
+    </div>
+    <div class="card">
+        <span>Buses</span>
+        <strong id="buses">-</strong>
+    </div>
+    <div class="card">
+        <span>Trams</span>
+        <strong id="trams">-</strong>
+    </div>
+</div>
+
+<section class="panel">
+
+    <div class="filters">
+        <div>
+            <label for="mode">Transport</label>
+            <select id="mode">
+                <option value="all">All vehicles</option>
+                <option value="bus">Buses</option>
+                <option value="tram">Trams</option>
+            </select>
+        </div>
+
+        <div>
+            <label for="line">Route number</label>
+            <input id="line" placeholder="All routes">
+        </div>
+
+        <button id="refresh">Refresh positions</button>
+    </div>
+
+    <p id="status" role="status">Connecting to live GPS feed...</p>
+
+    <div id="map"></div>
+
+    <div class="legend">
+        <span><i class="dot bus"></i>Bus</span>
+        <span><i class="dot tram"></i>Tram</span>
+    </div>
+
+    <p style="font-size:12px;color:#64748b">
+        Automatically refreshes every 30 seconds.
+        Positions are based on the latest available GPS reports.
+    </p>
+
+</section>
+
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let map, markers, loading = false;
+
+if(window.L){
+    map=L.map('map',{preferCanvas:true})
+        .setView([52.2297,21.0122],11);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+        attribution:'&copy; OpenStreetMap contributors',
+        maxZoom:19
+    }).addTo(map);
+
+    markers=L.layerGroup().addTo(map);
+}else{
+    $('map').textContent='Map service unavailable.';
+}
+
+async function refresh(fit=false){
+
+    if(loading) return;
+    loading=true;
+
+    try{
+
+        const params=new URLSearchParams({
+            mode:$('mode').value,
+            line:$('line').value.trim()
+        });
+
+        const response=await fetch('/api/live-vehicles?'+params);
+
+        if(!response.ok) throw new Error('GPS connection failed');
+
+        const data=await response.json();
+
+        $('total').textContent=data.total;
+        $('buses').textContent=data.buses;
+        $('trams').textContent=data.trams;
+
+        if(markers) markers.clearLayers();
+
+        const points=[];
+
+        for(const v of data.vehicles){
+
+            const position=[v.latitude,v.longitude];
+            points.push(position);
+
+            if(!markers) continue;
+
+            const popup=document.createElement('div');
+
+            for(const value of [
+                v.mode.toUpperCase()+' | Route '+v.line,
+                'Vehicle: '+v.vehicle,
+                'Brigade: '+v.brigade,
+                'Reported: '+new Date(v.observed_at).toLocaleString('en-GB',{
+                    timeZone:'Europe/Warsaw'
+                })
+            ]){
+                const item=document.createElement('div');
+                item.textContent=value;
+                popup.appendChild(item);
+            }
+
+            L.circleMarker(position,{
+                radius:5,
+                color:'white',
+                weight:1,
+                fillOpacity:0.9,
+                fillColor:v.mode==='bus'?'#2563eb':'#dc2626'
+            }).bindPopup(popup).addTo(markers);
+        }
+
+        if(fit && map && points.length){
+            map.fitBounds(points,{padding:[25,25],maxZoom:15});
+        }
+
+        const time=new Date(data.updated_at).toLocaleTimeString('en-GB',{
+            timeZone:'Europe/Warsaw'
+        });
+
+        $('status').textContent=data.total
+            ? 'Live GPS connected | Updated at '+time+' Warsaw time'
+            : 'No fresh GPS observations match the selected filters.';
+
+    }catch(error){
+
+        if(markers) markers.clearLayers();
+
+        $('total').textContent='-';
+        $('buses').textContent='-';
+        $('trams').textContent='-';
+        $('status').textContent=error.message;
+
+    }finally{
+        loading=false;
+    }
+}
+
+$('refresh').onclick=()=>refresh(true);
+$('mode').onchange=()=>refresh(true);
+$('line').onchange=()=>refresh(true);
+
+refresh();
+
+setInterval(()=>refresh(),30000);
+</script>
+
+</body>
+</html>

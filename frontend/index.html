@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warsaw Transit | Delay Prediction</title>
+
+<link rel="stylesheet"
+ href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+:root {
+    --navy:#14243b;
+    --blue:#2563eb;
+    --background:#f3f6fa;
+    --border:#dfe5ec;
+    --muted:#64748b;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--background);font-family:Segoe UI,Arial,sans-serif;color:var(--navy)}
+header {background:var(--navy);color:white;padding:25px 5%}
+header h1 {margin:0;font-size:27px}
+header p {margin:8px 0 0;color:#b9c9df;font-size:14px}
+main {max-width:1450px;margin:auto;padding:28px}
+.panel {background:white;border:1px solid var(--border);border-radius:12px;padding:22px;margin-bottom:20px}
+h2 {font-size:19px;margin:0 0 18px}
+.filters {display:grid;grid-template-columns:1fr 1fr 1fr 2fr auto;gap:14px;align-items:end}
+label {display:block;font-size:13px;font-weight:600;margin-bottom:7px}
+select,button {width:100%;padding:12px;border-radius:7px;font:inherit}
+select {border:1px solid var(--border);background:white;min-width:0}
+button {border:0;background:var(--blue);color:white;font-weight:600;cursor:pointer}
+button:disabled,select:disabled {opacity:.55}
+.cards {display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.card {background:white;border:1px solid var(--border);padding:20px;border-radius:12px}
+.card span {color:var(--muted);font-size:13px}
+.card strong {display:block;font-size:25px;margin-top:8px}
+.layout {display:grid;grid-template-columns:1fr 1.15fr;gap:20px}
+#map {height:480px;background:#edf2f7;border-radius:8px}
+.scroll {max-height:480px;overflow:auto}
+table {border-collapse:collapse;width:100%;font-size:13px}
+th,td {padding:12px 9px;text-align:left;border-bottom:1px solid #e8edf2}
+th {position:sticky;top:0;background:#f8fafc;color:#475569}
+td:last-child {font-weight:600}
+.green {color:#15803d}
+.orange {color:#b45309}
+.red {color:#b91c1c}
+.early {color:#2563eb}
+.note,#status {font-size:12px;color:var(--muted);line-height:1.6}
+#status {margin-top:12px}
+footer {padding:10px 0 24px;color:var(--muted);font-size:12px}
+@media(max-width:950px) {
+    .filters,.cards {grid-template-columns:repeat(2,1fr)}
+    .layout {grid-template-columns:1fr}
+    main {padding:15px}
+}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Warsaw Transit</h1>
+    <p>Public transport delay prediction | GPS-assisted prototype</p>
+<a href="/live" style="display:inline-block;margin-top:15px;color:white;text-decoration:none;background:#2563eb;padding:10px 15px;border-radius:7px">Live vehicle tracking</a></header>
+
+<main>
+
+<section class="panel">
+    <h2>Select a journey</h2>
+
+    <div class="filters">
+        <div>
+            <label for="day">Service date</label>
+            <select id="day"></select>
+        </div>
+
+        <div>
+            <label for="mode">Transport</label>
+            <select id="mode">
+                <option value="bus">Bus</option>
+                <option value="tram">Tram</option>
+            </select>
+        </div>
+
+        <div>
+            <label for="line">Route</label>
+            <select id="line"></select>
+        </div>
+
+        <div>
+            <label for="trip">Scheduled journey</label>
+            <select id="trip"></select>
+        </div>
+
+        <button id="predict">Predict delays</button>
+    </div>
+
+    <div id="status" role="status">Connecting to backend...</div>
+    <button id="livefind" style="width:auto;margin-top:12px">
+        Find live journey
+    </button>
+    <p id="liveinfo" class="note"></p>
+</section>
+
+<div class="cards">
+    <div class="card">
+        <span>Prediction model</span>
+        <strong id="model">-</strong>
+    </div>
+    <div class="card">
+        <span>Stops on route</span>
+        <strong id="stopcount">-</strong>
+    </div>
+    <div class="card">
+        <span>Mean predicted delay</span>
+        <strong id="average">-</strong>
+    </div>
+    <div class="card">
+        <span>Maximum predicted delay</span>
+        <strong id="maximum">-</strong>
+    </div>
+</div>
+
+<div class="layout">
+    <section class="panel">
+        <h2>Route map</h2>
+        <div id="map"></div>
+        <p class="note">Lines connect scheduled stops schematically, not along exact road paths.</p>
+    </section>
+
+    <section class="panel">
+        <h2>Predicted stop arrivals</h2>
+        <div class="scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Stop</th>
+                        <th>Scheduled</th>
+                        <th>Predicted</th>
+                        <th>Delay</th><th>GPS-adjusted ETA</th>
+                    </tr>
+                </thead>
+                <tbody id="arrivals"></tbody>
+            </table>
+        </div>
+        <p class="note">Individual stop predictions are estimates and may not form a consistent journey timeline.</p>
+    </section>
+</div>
+
+<section class="panel">
+    <h2>Model performance — held-out test data</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Model</th>
+                <th>MAE (seconds)</th>
+                <th>RMSE (seconds)</th>
+                <th>R²</th>
+            </tr>
+        </thead>
+        <tbody id="metrics"></tbody>
+    </table>
+</section>
+
+<footer>
+    Data: Warsaw vehicle GPS, archived GTFS timetables and Open-Meteo weather forecasts.
+    GPS-adjusted estimates are experimental and are not official passenger information.
+</footer>
+
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let map, layer;
+
+if (window.L) {
+    map = L.map('map').setView([52.2297,21.0122],11);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+        attribution:'&copy; OpenStreetMap contributors',
+        maxZoom:19
+    }).addTo(map);
+
+    layer = L.layerGroup().addTo(map);
+} else {
+    $('map').textContent = 'Map service unavailable. Predictions remain available.';
+}
+
+async function api(path,params={}) {
+    const query = new URLSearchParams(params);
+    const response = await fetch(path+'?'+query.toString());
+
+    if(!response.ok) {
+        throw new Error('Backend request failed: '+response.status);
+    }
+
+    return await response.json();
+}
+
+function options(id,values) {
+    $(id).replaceChildren();
+
+    for(const item of values) {
+        const option = document.createElement('option');
+        option.value = item.value;
+        option.textContent = item.label;
+        $(id).appendChild(option);
+    }
+}
+
+function time(value) {
+    return value ? value.substring(11,19) : '-';
+}
+
+function delay(value) {
+    if(value === null || value === undefined) return 'Unavailable';
+
+    const seconds = Math.round(Math.abs(value));
+    const sign = value < 0 ? '-' : '+';
+
+    return sign + Math.floor(seconds/60) + 'm ' + seconds%60 + 's';
+}
+
+function colour(value) {
+    if(value === null) return '#94a3b8';
+    if(value < -60) return '#2563eb';
+    if(value <= 60) return '#15803d';
+    if(value <= 300) return '#d97706';
+    return '#dc2626';
+}
+
+function row(container,values) {
+    const tr = document.createElement('tr');
+
+    for(const value of values) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.appendChild(td);
+    }
+
+    container.appendChild(tr);
+    return tr;
+}
+
+async function loadRoutes() {
+    const routes = await api('/api/routes',{
+        day:$('day').value,
+        mode:$('mode').value
+    });
+
+    options('line',routes.map(r=>({value:r,label:r})));
+
+    if(routes.includes('115')) $('line').value='115';
+
+    await loadTrips();
+}
+
+async function loadTrips() {
+    const trips = await api('/api/trips',{
+        day:$('day').value,
+        mode:$('mode').value,
+        line:$('line').value
+    });
+
+    options('trip',trips.map(t=>({
+        value:t.trip_id,
+        label:t.departure+' | '+t.origin+' - '+t.destination
+    })));
+
+    const preferred = '2026-12-16:115:PcS:2:1512';
+
+    if(trips.some(t=>t.trip_id===preferred)) {
+        $('trip').value=preferred;
+    }
+}
+
+async function predict() {
+    if(!$('trip').value) {
+        throw new Error('No journey selected.');
+    }
+
+    const data = await api('/api/predict',{
+        day:$('day').value,
+        trip_id:$('trip').value
+    });
+
+    $('model').textContent=data.model;
+    $('stopcount').textContent=data.stops.length;
+
+    const delays=data.stops
+        .map(s=>s.predicted_delay_seconds)
+        .filter(Number.isFinite);
+
+    $('average').textContent=delays.length
+        ? delay(delays.reduce((a,b)=>a+b,0)/delays.length)
+        : '-';
+
+    $('maximum').textContent=delays.length
+        ? delay(Math.max(...delays))
+        : '-';
+
+    $('arrivals').replaceChildren();
+
+    if(layer) layer.clearLayers();
+
+    const points=[];
+
+    for(const stop of data.stops) {
+        const tr=row($('arrivals'),[
+            stop.stop_name,
+            time(stop.scheduled_arrival),
+            time(stop.predicted_arrival),
+            delay(stop.predicted_delay_seconds),
+            time(stop.live_adjusted_arrival)
+        ]);
+
+        tr.children[3].style.color=colour(stop.predicted_delay_seconds);
+
+        if(layer) {
+            const point=[stop.latitude,stop.longitude];
+            points.push(point);
+
+            const popup=document.createElement('div');
+
+            popup.textContent=stop.stop_name+' | '+
+                delay(stop.predicted_delay_seconds);
+
+            L.circleMarker(point,{
+                radius:6,
+                color:'white',
+                weight:2,
+                fillColor:colour(stop.predicted_delay_seconds),
+                fillOpacity:1
+            }).bindPopup(popup).addTo(layer);
+        }
+    }
+
+    if(layer && points.length) {
+        L.polyline(points,{
+            color:'#2563eb',
+            weight:3,
+            opacity:.65
+        }).addTo(layer);
+
+        map.fitBounds(points,{padding:[25,25]});
+    }
+
+    $('status').textContent='Predictions loaded for route '+data.line+'.';
+
+    const live=data.live_observation;
+
+    $('liveinfo').textContent=live
+        ? 'Vehicle '+live.vehicle+
+          ' | Last matched stop: '+live.stop_name+
+          ' | GPS-derived delay: '+delay(live.delay_seconds)+
+          ' | GPS-adjusted ETAs are experimental.'
+        : 'No fresh, reliable GPS match for this journey. Showing model predictions only.';
+}
+
+async function loadMetrics() {
+    const data=await api('/api/metrics');
+
+    $('metrics').replaceChildren();
+
+    for(const model of data.test) {
+        row($('metrics'),[
+            model.model,
+            Number(model.MAE_seconds).toFixed(2),
+            Number(model.RMSE_seconds).toFixed(2),
+            Number(model.R2).toFixed(4)
+        ]);
+    }
+}
+
+async function run(action) {
+    const controls=['day','mode','line','trip','predict','livefind'];
+
+    controls.forEach(id=>$(id).disabled=true);
+    $('status').textContent='Loading...';
+
+    try {
+        await action();
+    } catch(error) {
+        $('status').textContent=error.message;
+    } finally {
+        controls.forEach(id=>$(id).disabled=false);
+    }
+}
+
+$('day').onchange=()=>run(async()=>{await loadRoutes();await predict()});
+$('mode').onchange=()=>run(async()=>{await loadRoutes();await predict()});
+$('line').onchange=()=>run(async()=>{await loadTrips();await predict()});
+$('trip').onchange=()=>run(predict);
+$('predict').onclick=()=>run(predict);
+
+$('livefind').onclick=()=>run(async()=>{
+
+    const data=await api('/api/active-trips',{
+        day:$('day').value,
+        mode:$('mode').value,
+        line:$('line').value
+    });
+
+    const match=data.trips.find(t=>
+        Array.from($('trip').options)
+            .some(o=>o.value===t.trip_id)
+    );
+
+    if(!match){
+        await predict();
+        $('status').textContent=
+            'No reliable live journey match found for this route.';
+        return;
+    }
+
+    $('trip').value=match.trip_id;
+
+    await predict();
+});
+
+run(async()=>{
+    const dates=await api('/api/dates');
+    options('day',dates.map(d=>({value:d,label:d})));
+
+    await loadRoutes();
+    await loadMetrics();
+    await predict();
+});
+</script>
+
+</body>
+</html>
+

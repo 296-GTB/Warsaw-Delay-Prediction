@@ -1,0 +1,36 @@
+﻿
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Credentials
+.env
+.env.*
+*.pem
+pgpass.conf
+
+# Large local datasets
+data/raw/
+data/processed/
+*.zip
+*.gz
+
+# Trained model artifacts
+models/*
+!models/selected_model.json
+
+# Large prediction output
+results/test_predictions.csv
+
+# Local backups
+api_csv_backup.py
+api_pre_gps_adjustment.py
+frontend/index_before_gps.html
+
+# Temporary files
+*.tmp
+*.log
+
+
+!models/README.md
