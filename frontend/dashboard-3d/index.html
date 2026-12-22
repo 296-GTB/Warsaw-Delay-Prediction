@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#fafbf8" />
+    <title>Warsaw Transit · Route explorer</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 56 36" width="48" height="32" fill="#fc3625">
+          <path
+            d="M0 3H10L21 33H11ZM15 3H25L36 33H26ZM31 3H41L36 17ZM46 3H56L44 33H39L36 24Z"
+          /></svg
+        ><strong>Warsaw Transit</strong>
+      </div>
+      <nav>
+        <button id="explore" class="selected">
+          <i data-lucide="route"></i>Journey</button
+        ><button id="fleet"><i data-lucide="radar"></i>Network</button
+        ><button id="insights">
+          <i data-lucide="chart-no-axes-combined"></i>Analysis
+        </button>
+      </nav>
+      <div class="end">
+        <button
+          id="theme"
+          title="Switch city lighting"
+          aria-label="Switch city lighting"
+        >
+          <i data-lucide="moon"></i></button
+        ><button id="about"><em></em>Simulation</button><span id="clock"></span
+        ><button aria-label="Toggle fullscreen" id="expand">
+          <i data-lucide="maximize"></i>
+        </button>
+      </div>
+    </header>
+    <main>
+      <div id="world"></div>
+      <div id="loading">Building Warsaw…</div>
+      <div id="vignette"></div>
+      <div id="labels"></div>
+      <aside id="panel" class="glass">
+        <div class="line">
+          <span id="lineNo" class="badge"></span>
+          <div>
+            <h1 id="destination"></h1>
+            <p id="origin"></p>
+          </div>
+          <button id="switch" aria-label="Change route">
+            <i data-lucide="chevron-down"></i>
+          </button>
+        </div>
+        <div class="machine">
+          <div class="vtop">
+            <span id="vname"></span><span id="speed"></span>
+          </div>
+          <div
+            id="train"
+            role="img"
+            aria-label="3D vehicle. Drag to rotate."
+          ></div>
+          <button id="split" aria-pressed="false">
+            <i data-lucide="layers"></i>Exploded view</button
+          ><button
+            id="inspect"
+            title="Inspect vehicle"
+            aria-label="Inspect vehicle"
+          >
+            <i data-lucide="expand"></i>
+          </button>
+        </div>
+        <div class="forecast">
+          <div class="over">
+            Predicted delay
+            <button id="info" aria-label="About this prediction">
+              <i data-lucide="info"></i>
+            </button>
+          </div>
+          <div class="value">
+            <strong id="delay"></strong><span id="status"></span>
+          </div>
+          <div id="chart"></div>
+          <div class="ticks"></div>
+        </div>
+        <div class="stophead">
+          <h2>Stops</h2>
+          <button id="schedule">
+            Full timetable <i data-lucide="arrow-up-right"></i>
+          </button>
+        </div>
+        <div id="stops"></div>
+        <button id="follow">Follow vehicle</button>
+      </aside>
+      <div id="mapname">
+        <b>WAW</b
+        ><span
+          >Central Warsaw<br /><span id="coords"
+            >52.23° N &nbsp;21.01° E</span
+          ></span
+        >
+      </div>
+      <button
+        id="profile"
+        aria-pressed="false"
+        title="Show predicted delays above the route"
+      >
+        <i data-lucide="chart-no-axes-combined"></i>Delay profile
+      </button>
+      <div id="cams">
+        <button id="aerial" class="on">Aerial</button
+        ><button id="orbit"><i data-lucide="orbit"></i>Orbit</button
+        ><button id="ride"><i data-lucide="video"></i>Chase</button>
+      </div>
+      <div id="controls" class="glass">
+        <button
+          id="dimension"
+          aria-label="Toggle perspective"
+          title="Toggle perspective"
+        >
+          3D</button
+        ><button id="layers" aria-label="Map layers">
+          <i data-lucide="layers-3"></i></button
+        ><button id="plus" aria-label="Zoom in">
+          <i data-lucide="plus"></i></button
+        ><button id="minus" aria-label="Zoom out">
+          <i data-lucide="minus"></i></button
+        ><button id="center" aria-label="Recenter">
+          <i data-lucide="locate-fixed"></i>
+        </button>
+      </div>
+      <div id="layerlist" hidden class="glass">
+        <label><input id="build" type="checkbox" checked />Buildings</label
+        ><label><input id="names" type="checkbox" checked />Stop names</label
+        ><label
+          ><input id="traffic" type="checkbox" checked />Street traffic &amp;
+          lights</label
+        >
+      </div>
+      <div id="playback" class="glass">
+        <div id="transport">
+          <button id="play" aria-label="Pause simulation"></button
+          ><span id="playtime"></span><button id="rate">1×</button>
+        </div>
+        <div id="ruler">
+          <div id="ticks"></div>
+          <input
+            id="scrub"
+            type="range"
+            min="0"
+            max="1000"
+            aria-label="Journey progress"
+          />
+        </div>
+        <div id="eta"><small>Next stop</small><strong id="next"></strong></div>
+        <span id="until" hidden></span>
+      </div>
+      <div id="credit">
+        <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> ·
+        <a href="https://www.openstreetmap.org/copyright" target="_blank"
+          >© OpenStreetMap</a
+        >
+      </div>
+      <div id="hint">Drag to move &nbsp; / &nbsp; Right-drag to rotate</div>
+      <button id="mobile" class="glass">Journey</button>
+    </main>
+    <dialog id="modal">
+      <div class="modhead">
+        <h2 id="heading"></h2>
+        <button id="close" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <section id="content"></section>
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
