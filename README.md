@@ -10,7 +10,12 @@ The repository includes training scripts for XGBoost, LightGBM and LSTM, baselin
 
 ## Data and target
 
-The project uses Warsaw timetable data, vehicle-position reports from the Warsaw API and weather forecasts from Open-Meteo. The target is delay in seconds, calculated using an estimated observed stop time and the scheduled arrival time.
+New daily imports use [ZTM Warszawa](https://gtfs.ztm.waw.pl/last/), vehicle positions from the [Warsaw municipal API](https://dane.um.warszawa.pl/) and the previous 00 UTC [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) forecast. The [3D viewer](frontend/dashboard-3d/README.md) includes its own local map and timetable. The FastAPI maps use GUGiK aerial imagery and a local Leaflet distribution.
+
+The original evaluation used archived schedules and Open-Meteo forecasts. These historical scores do not evaluate the new data pipeline. Regenerate the dataset, retrain and evaluate separately before comparing model performance. Native ZTM schedules lack brigade assignments. The matcher uses a 150-second candidate window when an assignment is absent and skips ambiguous observations. This can exclude larger delays and affect training coverage. NOAA precipitation uses hourly accumulation differences. Snow depth is estimated using a 10 to 1 snow to water ratio. The database uses local hours and the importer rejects daylight-saving transition dates.
+
+Run `python update_daily_data.py` to import the current day with database credentials. For offline preparation place extracted ZTM files in `data/raw/gtfs/ztm_YYYY-MM-DD/` and run `python prepare_gtfs.py --date YYYY-MM-DD`. Historical training requires matching archived schedules and collected GPS. Run `integrate_weather.py` before initial database setup to create `data/raw/weather/noaa/training.json`.
+ The target is delay in seconds, calculated using an estimated observed stop time and the scheduled arrival time.
 
 These labels are GPS-derived estimates, not verified arrival records. Event information described in the project proposal is not currently part of the implemented feature set.
 

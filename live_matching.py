@@ -32,7 +32,7 @@ def match_route(day, mode, line):
     for stop in stops:
         brigade = normalize(stop["brigade"])
 
-        if not brigade or stop["stop_sequence"] == 0:
+        if stop["stop_sequence"] == 0:
             continue
 
         h, m, s = map(int, stop["arrival_time"].split(":"))
@@ -90,13 +90,13 @@ def match_route(day, mode, line):
 
             candidates = []
 
-            for stop in schedules.get(brigade, []):
+            for stop in schedules.get(brigade) or schedules.get("", []):
 
                 offset = (
                     current["observed_at"] - stop["scheduled"]
                 ).total_seconds()
 
-                if abs(offset) > 1800:
+                if abs(offset) > (1800 if normalize(stop["brigade"]) else 150):
                     continue
 
                 d = distance(

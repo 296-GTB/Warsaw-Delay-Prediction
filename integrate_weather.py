@@ -2,8 +2,7 @@
 import json
 from pathlib import Path
 from datetime import datetime
-from urllib.request import urlopen
-from urllib.parse import urlencode
+from official_weather import forecast
 
 root = Path(__file__).resolve().parent
 
@@ -13,53 +12,13 @@ raw = root / "data/raw/weather"
 
 raw.mkdir(parents=True, exist_ok=True)
 
-variables = [
-    "temperature_2m",
-    "relative_humidity_2m",
-    "precipitation",
-    "rain",
-    "snowfall",
-    "wind_speed_10m"
-]
-
-requested = [v + "_previous_day1" for v in variables]
-
-params = {
-    "latitude": 52.2297,
-    "longitude": 21.0122,
-    "start_date": "2026-12-16",
-    "end_date": "2026-12-17",
-    "hourly": ",".join(requested),
-    "timezone": "Europe/Warsaw"
-}
-
-url = (
-    "https://previous-runs-api.open-meteo.com/v1/forecast?"
-    + urlencode(params)
-)
-
-print("Downloading Warsaw weather forecasts...")
-
-with urlopen(url, timeout=60) as response:
-    data = json.load(response)
-
-with (raw / "weather_2026-12-16_to_2026-12-17.json").open(
-    "w", encoding="utf-8"
-) as f:
-    json.dump(data, f, indent=2)
-
-hourly = data["hourly"]
-
-weather = {
-    hour: {
-        "forecast_" + v: hourly[v + "_previous_day1"][i]
-        for v in variables
-    }
-    for i, hour in enumerate(hourly["time"])
-}
-
 with source.open(encoding="utf-8-sig") as f:
     rows = list(csv.DictReader(f))
+
+weather = {}
+for day in sorted({row["scheduled_datetime"][:10] for row in rows}):
+    weather.update(forecast(day))
+(raw / "noaa" / "training.json").write_text(json.dumps(weather, indent=2), encoding="utf-8")
 
 matched = 0
 missing = 0

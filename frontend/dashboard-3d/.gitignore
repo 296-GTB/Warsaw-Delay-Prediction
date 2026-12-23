@@ -1,3 +1,7 @@
 node_modules/
 dist/
 public/metrics.csv
+public/data/
+!public/journeys.json.gz
+!assets/*.zip
+.atlas-backup-*/

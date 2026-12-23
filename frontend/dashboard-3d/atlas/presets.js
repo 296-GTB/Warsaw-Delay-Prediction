@@ -1,0 +1,247 @@
+import { L } from './locale.js'
+import { xy } from './geo.js'
+export const POIS = [
+  [
+    'Pałac Kultury i Nauki',
+    21.00619,
+    52.231764,
+    237,
+    'Landmark',
+    'Pałac Kultury i Nauki|Palace of Culture and Science',
+    770,
+    -58,
+    71,
+    'Śródmieście'
+  ],
+  ['Varso Tower', 21.000156, 52.228657, 310, 'Building2', 'Varso Place', 1030, -42, 70, 'Wola'],
+  ['Warsaw Spire', 20.98409, 52.232177, 220, 'Building2', 'Plac Europejski', 1030, 100, 68, 'Wola'],
+  [
+    'PGE Narodowy',
+    21.045716,
+    52.239473,
+    107,
+    'Volleyball',
+    'Stadion Narodowy|National Stadium',
+    734,
+    -96,
+    58,
+    'Praga-Południe'
+  ],
+  [
+    'Zamek Królewski',
+    21.014464,
+    52.24785,
+    52,
+    'Castle',
+    'Stare Miasto|Royal Castle',
+    665,
+    -57,
+    58,
+    'Stare Miasto'
+  ],
+  [
+    'Łazienki Królewskie',
+    21.03587,
+    52.2151,
+    20,
+    'Trees',
+    'Park i pałac|Royal park and palace',
+    910,
+    34,
+    52,
+    'Śródmieście'
+  ],
+  [
+    'Dworzec Centralny',
+    21.00314,
+    52.2288,
+    18,
+    'TrainFront',
+    'Dworzec kolejowy|Central railway station',
+    800,
+    6,
+    66,
+    'Śródmieście'
+  ],
+  [
+    'Muzeum POLIN',
+    20.99298,
+    52.24937,
+    25,
+    'Landmark',
+    'Muzeum Historii Żydów Polskich|Museum of the History of Polish Jews',
+    520,
+    36,
+    55,
+    'Muranów'
+  ],
+  [
+    'Most Świętokrzyski',
+    21.034956,
+    52.242242,
+    90,
+    'Waves',
+    'Wisła|Vistula River',
+    865,
+    -91,
+    72,
+    'Praga-Północ'
+  ],
+  ['Wilanów', 21.09031, 52.16517, 29, 'Castle', 'Pałac w Wilanowie|Wilanów Palace', 655, 61, 51, 'Wilanów'],
+  ['Złota 44', 21.00244, 52.23122, 192, 'Building2', 'Daniel Libeskind', 754, -102, 72, 'Śródmieście'],
+  ['Q22', 20.998123, 52.235536, 195, 'Building2', 'Aleja Jana Pawła II', 874, 123, 71, 'Śródmieście'],
+  [
+    'Lotnisko Chopina',
+    20.97285,
+    52.1716,
+    23,
+    'Plane',
+    'Port lotniczy|Chopin Airport',
+    2210,
+    -11,
+    48,
+    'Włochy'
+  ],
+  ['Piaseczno', 21.02764, 52.07349, 26, 'MapPin', 'Plac Piłsudskiego', 895, -31, 52, 'Piaseczno'],
+  ['Pruszków', 20.813876, 52.166281, 14, 'MapPin', 'Park Potulickich', 1080, 26, 59, 'Pruszków'],
+  ['Legionowo', 20.92626, 52.4012, 28, 'MapPin', 'Ratusz|Town hall', 1070, -75, 57, 'Legionowo'],
+  [
+    'Otwock',
+    21.262703,
+    52.109516,
+    18,
+    'TrainFront',
+    'Dworzec kolejowy|Railway station',
+    1140,
+    -65,
+    60,
+    'Otwock'
+  ],
+  [
+    'InterContinental',
+    21.00247105,
+    52.2323492,
+    164,
+    'Building2',
+    'Emilii Plater 49',
+    617,
+    -88,
+    71,
+    'Śródmieście'
+  ],
+  ['Złote Tarasy', 21.002554, 52.23022, 35, 'Building2', 'Złota 59', 397, -59, 59, 'Śródmieście'],
+  [
+    'Muzeum Sztuki Nowoczesnej',
+    21.009,
+    52.233096,
+    26,
+    'Landmark',
+    'Marszałkowska 103',
+    294,
+    -78,
+    71,
+    'Śródmieście'
+  ],
+  [
+    'Upper One',
+    20.99626,
+    52.23621,
+    131.5,
+    'Building2',
+    'Budowa · 2026|Under construction · 2026',
+    570,
+    80,
+    68,
+    'Wola'
+  ],
+  [
+    'Plac Centralny',
+    21.00822,
+    52.232,
+    3,
+    'Trees',
+    'Plac Centralny im. Tadeusza Mazowieckiego|Central Square',
+    411,
+    -64,
+    51,
+    'Śródmieście'
+  ],
+  [
+    'Rondo ONZ',
+    20.99835,
+    52.233077,
+    3,
+    'TramFront',
+    'Metro i tramwaje|Metro and trams',
+    220,
+    -14,
+    44,
+    'Wola'
+  ],
+  [
+    'Zielona Złota',
+    21.0125,
+    52.2314,
+    8,
+    'Trees',
+    'Deptak · 2026|Promenade · 2026',
+    245,
+    -99,
+    61,
+    'Śródmieście'
+  ],
+  [
+    'TR Warszawa',
+    21.00767,
+    52.23302,
+    12,
+    'Landmark',
+    'Budowa · 2026|Under construction · 2026',
+    426,
+    125,
+    55,
+    'Śródmieście'
+  ]
+].map(([name, lon, lat, h, icon, desc, r, yaw, tilt, area], id) => {
+  let [x, y] = xy(lon, lat)
+  return {
+    id,
+    name,
+    lon,
+    lat,
+    h,
+    icon,
+    get desc() {
+      const [pl, en] = desc.split('|')
+      return L(pl, en || pl)
+    },
+    area,
+    x,
+    y,
+    view: { x, y, r, yaw, tilt, z: h * 0.37 }
+  }
+})
+export const DISTRICTS = [
+  ['Śródmieście', 21.0061, 52.2318],
+  ['Wola', 20.9746, 52.234],
+  ['Mokotów', 21.0205, 52.1922],
+  ['Ochota', 20.9824, 52.2119],
+  ['Praga-Północ', 21.0366, 52.2551],
+  ['Praga-Południe', 21.081, 52.2387],
+  ['Żoliborz', 20.9869, 52.2692],
+  ['Bielany', 20.9497, 52.2855],
+  ['Bemowo', 20.9084, 52.24],
+  ['Ursynów', 21.045, 52.151],
+  ['Włochy', 20.948, 52.1908],
+  ['Ursus', 20.892, 52.196],
+  ['Białołęka', 20.977, 52.332],
+  ['Targówek', 21.06, 52.286],
+  ['Wawer', 21.162, 52.2],
+  ['Wesoła', 21.225, 52.237],
+  ['Rembertów', 21.158, 52.26],
+  ['Wilanów', 21.0879, 52.1675],
+  ['Stare Miasto', 21.012, 52.2495],
+  ['Powiśle', 21.03, 52.239],
+  ['Muranów', 20.993, 52.25],
+  ['Saska Kępa', 21.058, 52.23]
+]

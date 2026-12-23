@@ -1,0 +1,166 @@
+{
+  "WKDDP.pdf": {
+    "url": "https://wkd.com.pl/images/rozklad_jazdy/RJP WKD 2026_E-3_2026.08.31-2026.12.31_DP.pdf",
+    "sha256": "acbff7142841c2e9b8b10bf059c63d4795af0c4194f88961cea00bf8a9ddfddf"
+  },
+  "WKDDS.pdf": {
+    "url": "https://wkd.com.pl/images/rozklad_jazdy/RJP WKD 2026_E-3_2026.08.31-2026.12.31_DS.pdf",
+    "sha256": "d96e9edd03f0f5b267824355ee7f751af807e0a96be304b1c60561e3a96b599d"
+  },
+  "R1.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/R1%20Warszawa-Skierniewice%2013%20XIII%202026r-16%20I%202027r%20%2813%20XII%29.pdf",
+    "sha256": "7629b788d4052847cfff7aec56cd8a555d14132c7bdf54462286fb55a56db9a6"
+  },
+  "R2.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/R2%20Warszawa-%C5%81uk%C3%B3w%2013%20XII%202026r-16%20I%202027r%20%2814%20XII%29.pdf",
+    "sha256": "432f8982ca28e560bf4ada3f53f8dfaa9447b5b7a8af975e57e396c9a30ef0a6"
+  },
+  "R3.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/R3%20Warszawa-Kutno%2013%20XII%202026r-13%20III%202027r%20%2814%20XII%29.pdf",
+    "sha256": "89fc9e7856eebbe485da41dc92b4db333d29500f8e227a79d19ad622c929d773"
+  },
+  "R6.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/R6%20Warszawa-Czy%C5%BCew%2013%20XII%202026r-13%20III%202027r%20%2816%20XII%29.pdf",
+    "sha256": "ab975688fd1e9ac86268ebf50612a1aa46fe82bd71da09bfaacd212381ca1e9e"
+  },
+  "R7.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/R7%20Warszawa-D%C4%99blin%2013%20XII%202026r-26%20II%202027r%20%2830%20XI%29.pdf",
+    "sha256": "b0b2d54c229aa6df46aec37961794748588fdb9cbcf8e2346de9c24f3829b3a4"
+  },
+  "R8_80.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/R8_80%20Warszawa-Radom%2013%20XII%202026r-16%20I%202027r%20%2813%20XII%29.pdf",
+    "sha256": "20c3488f19d38d818981490f813f1f89b5a227b7c692d636b002bf539c3828d1"
+  },
+  "R9_90.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/R9_90%20Warszawa-Dzia%C5%82dowo%2013%20XII%202026r-16%20I%202027r%20%2813%20XII%29.pdf",
+    "sha256": "c7a42f603aff549cea459a7914e37d34c2a6a531b93143918f04435751946e09"
+  },
+  "RL.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/RL%20Warszawa%20Lotnisko%20Chopina-Modlin%2013%20XII%202026-16%20I%202027%20%2813%20XII%29.pdf",
+    "sha256": "72ca8ba78e94499ca2e013e096090516681becfeaa309bbbb860b36fcfae7833"
+  },
+  "R61_62.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/R61_62%20T%C5%82uszcz-Szczytno%2013%20XII%202026r-13%20III%202027r%20%2822%20XII%29.pdf",
+    "sha256": "8ba39bb48e1f8adee8d790608187d558fb493653b7e5a875269506980751d713"
+  },
+  "R92.pdf": {
+    "url": "https://www.mazowieckie.com.pl/sites/default/files/docs/R92%20Legionowo-T%C5%82uszcz%2013%20XII%202026r-13%20III%202027r.pdf",
+    "sha256": "0ee205476bc2c9af9bceb88ae29c82502d28543c1553137cde40c7d09ab9a4a4"
+  },
+  "M1.pdf": {
+    "url": "https://metro.waw.pl/wp-content/uploads/2026/09/RJ_M1_przystankowy_Wrzesien_2026-v.2.pdf",
+    "sha256": "f5252b6ffe977e86454b75a67dd586811c61d1ab7ab2e16c05a986fc08ec619b"
+  },
+  "M2.pdf": {
+    "url": "https://metro.waw.pl/wp-content/uploads/2026/08/RJ-M2-przystankowy-Wrzesien-2026_DP.pdf",
+    "sha256": "542912c24aba2aa0d948e41a9c6bc8e0c031331cbe372b4da61f33717c7ef3dc"
+  },
+  "ztm.zip": {
+    "url": "https://gtfs.ztm.waw.pl/last/",
+    "sha256": "710121e3ddea0d12db03874f3ce75863e6f221d1db6c8e6cf25a5f0b6efdb1fb"
+  },
+  "prgdata": {
+    "url": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries?service=WFS&request=GetFeature&version=2.0.0&typenames=ms:A03_Granice_gmin&BBOX=423000,581000,530000,679000,urn:ogc:def:crs:EPSG::2180",
+    "sha256": "986e1747c9f84986db2307aca1442542d2d50c9ee24e5a14a156afce67e216e8"
+  },
+  "dem_20_51.tif": {
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N51_00_E020_00_DEM/Copernicus_DSM_COG_10_N51_00_E020_00_DEM.tif",
+    "sha256": "96b76dbfe9f1dcf98a06cb8639a8ceb02f814fdabaf7065e0aff6e9697657aa3"
+  },
+  "dem_20_52.tif": {
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N52_00_E020_00_DEM/Copernicus_DSM_COG_10_N52_00_E020_00_DEM.tif",
+    "sha256": "6bc1d0cca066861cc6e6d86760cad749379ee0deac12fea1cb0d277ee032c759"
+  },
+  "dem_21_51.tif": {
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N51_00_E021_00_DEM/Copernicus_DSM_COG_10_N51_00_E021_00_DEM.tif",
+    "sha256": "f8f483e325d7829cf9010ebb2f7cb420bc5e65c30c5be221be67e2edaba7e141"
+  },
+  "dem_21_52.tif": {
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N52_00_E021_00_DEM/Copernicus_DSM_COG_10_N52_00_E021_00_DEM.tif",
+    "sha256": "452eb3bd931c5df274a5d0d451c74e981d27813cdba1d9632a5b48130e2406c7"
+  },
+  "1465_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1465_GML.zip",
+    "sha256": "57a716308382377a31891d96562ece857f36ca1176e1f4d48ae6442b1cf8bba5"
+  },
+  "1438_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1438_GML.zip",
+    "sha256": "b34b840689d83312b0075cf43597efc185bad41ca3edcc8c97418930b5c4778a"
+  },
+  "1405_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1405_GML.zip",
+    "sha256": "ece69bed9d0b20374dbec60ecc024308447214f2bf566b8095c92cecaa1fc1ce"
+  },
+  "1407_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1407_GML.zip",
+    "sha256": "c777b0be97114c009ed25c7529656623300ebe8cfb04902c3f4536144a595901"
+  },
+  "1420_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1420_GML.zip",
+    "sha256": "e67fdb9f0a34641eae9f25805691bc3caefbeb52a3302aa626439aaf3a675434"
+  },
+  "1424_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1424_GML.zip",
+    "sha256": "ea4dda176af03bf0c578bc4e183495464e80b50090f7404c8b389269d5632627"
+  },
+  "1432_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1432_GML.zip",
+    "sha256": "9ed7d40427cd53c556593a65ba35c3e91f9fc1157d424156cd1ecb1b9458e9bf"
+  },
+  "1428_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1428_GML.zip",
+    "sha256": "a78d57684d0515462b452ea0d1748e09fbd9992af02e2a8f5b76269658922a50"
+  },
+  "1406_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1406_GML.zip",
+    "sha256": "aa1d3d242a4e7dd6ccb7f40d3e14367957f8ba44db6353c34c369b9fdb77763c"
+  },
+  "1412_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1412_GML.zip",
+    "sha256": "ca4fd8f3f3178fe41d1781b28892719663e94b1933fc4a328e43b9f3a2e67602"
+  },
+  "1403_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1403_GML.zip",
+    "sha256": "c2e8bb85c7925afbd3592cf915077755956ac4aaebf0f9da269de1a0144a66bc"
+  },
+  "1015_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/10/1015_GML.zip",
+    "sha256": "6b71f4b61228453e8f210cb92e5a2751dae4ad5384b2f03adaf26ac859446a37"
+  },
+  "1434_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1434_GML.zip",
+    "sha256": "fbf5701854da7c1866136fc9a5b12b6566c70c08db0b63b2f1d90eb8ceb4af65"
+  },
+  "1408_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1408_GML.zip",
+    "sha256": "c81d25287b68581d7ded59503bf3fddf7bcb7458ed9874f09c7c9a6152af0132"
+  },
+  "1013_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/10/1013_GML.zip",
+    "sha256": "cb7ff63c296fc85902c60369a77d144201716863f68a2b6a46de43cc299bce86"
+  },
+  "1418_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1418_GML.zip",
+    "sha256": "b3ae64b39cbbbfa865de6d6de525719832be0ab435543cbdc0d3d5d7f886b226"
+  },
+  "1421_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1421_GML.zip",
+    "sha256": "d3a2870a8a4a17b05ff8568d8581a1bd401ebde0ba89d0f4d8061c086e40c67f"
+  },
+  "1433_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1433_GML.zip",
+    "sha256": "9512c8bc1a0c5ffe6c130322d6a7b1ebaa9f7a4abd94863342895588d4d1db1c"
+  },
+  "1414_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1414_GML.zip",
+    "sha256": "71e87037f20f46914c0dabd05e513aa317f42d2bbf75ca776f1fbf34c7c77ee0"
+  },
+  "1417_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1417_GML.zip",
+    "sha256": "2ddc00b5b953de90e59f4d31d2f1cf5e61624359f001ab73dea819ce40196d19"
+  },
+  "1435_GML.zip": {
+    "url": "https://opendata.geoportal.gov.pl/bdot10k/schemat2021/14/1435_GML.zip",
+    "sha256": "94ac45f7f5965d3f90fc56f09850dee6cad54b0c194074b11d0aa6f17a4068df"
+  }
+}

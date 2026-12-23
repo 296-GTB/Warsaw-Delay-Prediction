@@ -146,7 +146,14 @@ with psycopg.connect(
             model_dataset, weather_forecasts, model_metrics
         """)
 
-        for day in ("2026-12-16", "2026-12-17"):
+        dataset_path = ROOT / "data/processed/dataset/cleaned_arrivals.csv"
+        with dataset_path.open(encoding="utf-8-sig", newline="") as arrivals:
+            days = sorted({row["service_date"] for row in csv.DictReader(arrivals)})
+        if not days:
+            raise ValueError("No training service dates")
+        for day in days:
+            from datetime import date
+            date.fromisoformat(day)
             copy_csv(
                 cur,
                 "scheduled_stops",
@@ -165,30 +172,10 @@ with psycopg.connect(
             ROOT / "data/processed/dataset/model_dataset.csv"
         )
 
-        weather_path = ROOT / "data/raw/weather/weather_2026-12-16_to_2026-12-17.json"
-
-        with weather_path.open(encoding="utf-8") as file:
-            hourly = json.load(file)["hourly"]
-
-        variables = [
-            "temperature_2m",
-            "relative_humidity_2m",
-            "precipitation",
-            "rain",
-            "snowfall",
-            "wind_speed_10m"
-        ]
-
-        weather_rows = [
-            (
-                hour,
-                *[
-                    hourly[v + "_previous_day1"][i]
-                    for v in variables
-                ]
-            )
-            for i, hour in enumerate(hourly["time"])
-        ]
+        from official_weather import FIELDS
+        weather_path = ROOT / "data/raw/weather/noaa/training.json"
+        hourly = json.loads(weather_path.read_text(encoding="utf-8"))
+        weather_rows = [(hour, *(values["forecast_" + v] for v in FIELDS)) for hour, values in hourly.items()]
 
         cur.executemany("""
             INSERT INTO weather_forecasts

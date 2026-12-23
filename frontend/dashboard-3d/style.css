@@ -1243,3 +1243,374 @@ body {
     font-size: 11px;
   }
 }
+#world,
+#routes {
+  width: 100%;
+  height: calc(100% - var(--foot));
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+#routes {
+  pointer-events: none;
+}
+#vignette {
+  opacity: 0.18;
+}
+#mapname {
+  color: white;
+  text-shadow:
+    0 1px 5px #0e1e2d,
+    0 1px 3px #001c;
+}
+#credit button {
+  display: inline;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+#panel,
+#network {
+  z-index: 4;
+}
+#layerlist {
+  z-index: 8;
+}
+#mobile {
+  z-index: 5;
+}
+.line > div {
+  min-width: 0;
+}
+.line h1 {
+  font-size: clamp(18px, 1.56vw, 23px);
+}
+.line h1,
+.line p,
+.stop > span,
+#next,
+#ticks button {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stop b,
+.stop time,
+#switch {
+  flex-shrink: 0;
+}
+#ticks button {
+  display: block;
+  max-width: 118px;
+  text-align: center;
+  overflow: visible;
+}
+#ticks button:before {
+  left: calc(50% - 5px);
+}
+#ticks button:last-child:before {
+  left: auto;
+}
+#ticks button:last-child {
+  text-align: right;
+}
+#ticks button:first-child {
+  text-align: left;
+}
+#network {
+  position: absolute;
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 7px;
+  top: var(--edge);
+  bottom: calc(var(--foot) + var(--edge));
+  left: var(--edge);
+  width: var(--panel);
+  padding: 19px;
+  box-shadow: 0 14px 52px #14181c33;
+  display: flex;
+  flex-direction: column;
+}
+.networking #panel,
+.networking #mobile,
+.networking #profile,
+.networking #cams,
+.networking #labels {
+  display: none !important;
+}
+.netTitle,
+#regions,
+#modes,
+.journeyActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#coverage {
+  font-size: 12px;
+  margin: 6px 0 15px;
+}
+#regions {
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+#regions button {
+  font-size: 12px;
+  height: 33px;
+  flex: 1;
+}
+#modes {
+  margin: 12px 0 10px;
+}
+#modes button {
+  font-size: 12px;
+  padding: 7px 6px;
+  border-radius: 4px;
+  gap: 4px;
+}
+#modes button:not(:first-child):before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: var(--mode);
+  border-radius: 50%;
+}
+#query {
+  font-weight: 500;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  padding: 0 10px;
+  font-size: 13px;
+  width: 100%;
+  cursor: text;
+}
+#results {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  margin-top: 12px;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+#results button {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+#results small,
+.var small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+}
+#results .badge {
+  height: 34px;
+  font-size: 20px;
+  min-width: 60px;
+  padding: 0 5px;
+  flex-shrink: 0;
+}
+#results svg.lucide {
+  width: 16px;
+}
+.var.chosen {
+  color: var(--accent);
+}
+.journeyActions {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.journeyActions button {
+  font-size: 11px;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#vehicleType {
+  position: absolute;
+  bottom: 6px;
+  left: 14px;
+  z-index: 3;
+  font-size: 10px;
+  color: inherit;
+  padding: 4px;
+}
+.inspecting #vehicleType {
+  bottom: 20px;
+  left: 41%;
+  font-size: 13px;
+}
+
+#train canvas {
+  transform: translateY(-2px);
+}
+#ruler {
+  margin: 0 18px;
+}
+#network #regions,
+#modes {
+  flex-shrink: 0;
+}
+@media (min-width: 791px) and (max-height: 755px) {
+  #panel {
+    padding: 12px 16px;
+  }
+  .machine {
+    margin: 10px -16px 0;
+  }
+  .forecast {
+    padding: 9px 0;
+  }
+  .journeyActions {
+    padding: 7px 0;
+  }
+  .stop {
+    height: 32px;
+  }
+  .stophead {
+    margin: 7px 0 3px;
+  }
+  #delay {
+    font-size: 38px;
+  }
+  #chart {
+    bottom: 19px;
+    height: 39px;
+  }
+  .ticks {
+    bottom: 6px;
+  }
+}
+@media (max-width: 790px) {
+  #network {
+    width: min(310px, calc(100% - 76px));
+    padding: 12px;
+  }
+  #regions button,
+  #modes button {
+    font-size: 10px;
+  }
+  #modes button {
+    padding: 6px 2px;
+  }
+  #ticks button {
+    font-size: 0 !important;
+  }
+  #ruler {
+    margin: 0 4px;
+  }
+  .inspecting #vehicleType {
+    bottom: 56px;
+    left: 11px;
+    font-size: 11px;
+  }
+}
+#viewOptions {
+  display: none;
+}
+.inspecting #viewOptions {
+  position: absolute;
+  display: flex;
+  z-index: 5;
+  gap: 6px;
+  top: 44px;
+  left: 17px;
+}
+#viewOptions button {
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: #ffffffa8;
+  color: #142229;
+}
+#viewOptions button.on,
+#viewOptions button:hover {
+  color: white;
+  background: #202529;
+}
+#ticks span {
+  width: 102px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+#ticks button {
+  padding-top: 27px;
+}
+#ticks button:first-child span,
+#ticks button:last-child span {
+  width: 92px;
+}
+
+.inspecting .machine:after {
+  opacity: 0.28;
+}
+#credit {
+  display: flex;
+  gap: 5px;
+}
+@media (max-width: 790px) {
+  #ticks span {
+    width: 12px;
+  }
+  .inspecting #viewOptions {
+    top: 43px;
+    left: 8px;
+  }
+  .inspecting #viewOptions button {
+    padding: 5px 9px;
+  }
+}
+@media (max-width: 790px) {
+  .networking #network {
+    top: auto;
+    bottom: var(--foot);
+    width: 100%;
+    left: 0;
+    height: min(41dvh, 310px);
+    border-radius: 12px 12px 0 0;
+    padding: 13px 15px;
+  }
+  .networking #controls {
+    top: 12px;
+    transform: none;
+  }
+  .networking #credit {
+    bottom: calc(var(--foot) + min(41dvh, 310px) + 2px);
+  }
+  .networking #coverage {
+    margin: 4px 0 7px;
+  }
+  .networking #modes {
+    margin: 6px 0;
+  }
+  .networking #results {
+    margin-top: 5px;
+  }
+  .networking #query {
+    font-size: 16px;
+  }
+}
+@media (max-width: 790px) and (max-height: 600px) {
+  .networking #network {
+    height: calc(100% - var(--foot) - 12px);
+    width: min(310px, calc(100% - 76px));
+    overflow: auto;
+  }
+  .networking #results {
+    min-height: 110px;
+  }
+}
+
+#modes button:not(:first-child):before {
+  box-shadow: 0 0 0 1px #18233044;
+}

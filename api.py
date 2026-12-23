@@ -8,6 +8,7 @@ from pathlib import Path
 from database import fetch_records, fetch_frame
 from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, HTTPException
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
 
@@ -44,11 +45,17 @@ else:
 
     model = bundle["model"]
 
-weather = {}
-
-for row in fetch_records("SELECT * FROM weather_forecasts"):
-    hour = row.pop("weather_hour_local")
-    weather[hour.strftime("%Y-%m-%dT%H:00")] = row
+def forecast_hours(day):
+    # Read the current import, including GTFS stop times after midnight.
+    start = datetime.fromisoformat(day)
+    hours = {}
+    for row in fetch_records(
+        "SELECT * FROM weather_forecasts WHERE weather_hour_local >= %s AND weather_hour_local < %s",
+        (start, start + timedelta(days=2)),
+    ):
+        hour = row.pop("weather_hour_local")
+        hours[hour.strftime("%Y-%m-%dT%H:00")] = row
+    return hours
 
 def seconds(value):
     h, m, s = map(int, value.split(":"))
@@ -154,6 +161,7 @@ def predict(day: str, trip_id: str):
     if trip.empty:
         raise HTTPException(404, "Trip not found")
 
+    weather = forecast_hours(day)
     features = []
     contexts = []
     output = []
@@ -161,7 +169,7 @@ def predict(day: str, trip_id: str):
 
     for i, row in trip.iterrows():
         scheduled = datetime.fromisoformat(day).replace(
-            tzinfo=timezone(timedelta(hours=1))
+            tzinfo=ZoneInfo("Europe/Warsaw")
         ) + timedelta(seconds=seconds(row["arrival_time"]))
 
         output.append({
@@ -331,6 +339,9 @@ def predict(day: str, trip_id: str):
     }
 
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+app.mount("/vendor", StaticFiles(directory=ROOT / "frontend/vendor"), name="vendor")
 
 @app.get("/dashboard")
 def dashboard():

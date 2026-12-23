@@ -10,7 +10,7 @@ args = parser.parse_args()
 
 day = args.date
 root = Path(__file__).resolve().parent
-gtfs = root / "data" / "raw" / "gtfs" / (args.feed_date or day)
+gtfs = root / "data" / "raw" / "gtfs" / (args.feed_date or ("ztm_" + day))
 output = root / "data" / "processed" / "schedules"
 output.mkdir(parents=True, exist_ok=True)
 
@@ -24,12 +24,20 @@ def normalize(value):
 
 service_date = day.replace("-", "")
 
-services = {
-    r["service_id"]
-    for r in read_csv("calendar_dates.txt")
-    if r["date"] == service_date
-    and r["exception_type"] == "1"
-}
+weekday = ("monday","tuesday","wednesday","thursday","friday","saturday","sunday")[date.fromisoformat(day).weekday()]
+services = set()
+if (gtfs / "calendar.txt").exists():
+    services = {r["service_id"] for r in read_csv("calendar.txt")
+                if r["start_date"] <= service_date <= r["end_date"] and r[weekday] == "1"}
+if (gtfs / "calendar_dates.txt").exists():
+    for row in read_csv("calendar_dates.txt"):
+        if row["date"] == service_date:
+            if row["exception_type"] == "1":
+                services.add(row["service_id"])
+            elif row["exception_type"] == "2":
+                services.discard(row["service_id"])
+if not services:
+    raise RuntimeError(f"No active ZTM services for {day}")
 
 print("Active service IDs:", sorted(services))
 
@@ -41,7 +49,7 @@ routes = {
 
 frequency_trips = {
     r["trip_id"] for r in read_csv("frequencies.txt")
-}
+} if (gtfs / "frequencies.txt").exists() else set()
 
 trips = {
     r["trip_id"]: r
@@ -56,7 +64,7 @@ stops = {
     for r in read_csv("stops.txt")
 }
 
-print("Bus and tram routes:", len(routes))
+print("Active bus and tram lines:", len({routes[t["route_id"]]["route_short_name"] for t in trips.values()}))
 print("Active scheduled trips:", len(trips))
 print("Available stops:", len(stops))
 
@@ -72,7 +80,7 @@ count = 0
 
 print("Processing stop_times.txt...", flush=True)
 
-with open(destination, "w", encoding="utf-8", newline="") as f:
+with open(destination.with_suffix(".tmp"), "w", encoding="utf-8", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=fields)
     writer.writeheader()
 
@@ -92,7 +100,7 @@ with open(destination, "w", encoding="utf-8", newline="") as f:
             "service_date": day,
             "mode": "tram" if route["route_type"] == "0" else "bus",
             "line": route["route_short_name"],
-            "brigade": normalize(trip["block_short_name"]),
+            "brigade": normalize(trip.get("block_short_name", "")),
             "trip_id": row["trip_id"],
             "direction_id": trip["direction_id"],
             "stop_sequence": row["stop_sequence"],
@@ -112,5 +120,6 @@ print("File saved:", destination)
 if count == 0:
     raise RuntimeError("No matching scheduled stops found")
 
+destination.with_suffix(".tmp").replace(destination)
 print("SUCCESS: Daily timetable prepared")
 

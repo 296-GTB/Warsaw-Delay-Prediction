@@ -6,7 +6,7 @@
 <title>Warsaw Transit | Delay Prediction</title>
 
 <link rel="stylesheet"
- href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+ href="/vendor/leaflet/leaflet.css">
 
 <style>
 :root {
@@ -162,13 +162,13 @@ footer {padding:10px 0 24px;color:var(--muted);font-size:12px}
 </section>
 
 <footer>
-    Data: Warsaw vehicle GPS, archived GTFS timetables and Open-Meteo weather forecasts.
+    Data: Warsaw GPS · ZTM timetable · NOAA GFS for new forecasts. Historical evaluation uses the original training data.
     GPS-adjusted estimates are experimental and are not official passenger information.
 </footer>
 
 </main>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -178,9 +178,9 @@ let map, layer;
 if (window.L) {
     map = L.map('map').setView([52.2297,21.0122],11);
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-        attribution:'&copy; OpenStreetMap contributors',
-        maxZoom:19
+    L.tileLayer('https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTOFOTOMAPA&STYLE=default&TILEMATRIXSET=EPSG:3857&TILEMATRIX=EPSG:3857:{z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg',{
+        attribution:'GUGiK / PZGiK · Ortofotomapa',
+        maxNativeZoom:19, maxZoom:19
     }).addTo(map);
 
     layer = L.layerGroup().addTo(map);

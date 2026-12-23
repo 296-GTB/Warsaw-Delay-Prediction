@@ -1,7 +1,13 @@
 import "./style.css";
 import * as T from "three";
-import { city } from "./city.js";
-import { vehicle } from "./rolling.js";
+import { World } from "./atlas/world.js";
+import { terrain, elev } from "./atlas/terrain.js";
+import { compressed } from "./atlas/geo.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { transitMap, fit } from "./map.js";
+import { styles, sample, journey, locate } from "./rides.js";
+
+import { vehicle, dispose, fleet } from "./rolling.js";
 import {
   createIcons,
   Route,
@@ -19,6 +25,7 @@ import {
   Play,
   Pause,
   TramFront,
+  TrainFront,
   BusFront,
   X,
   Navigation,
@@ -49,6 +56,7 @@ const icons = () =>
       Play,
       Pause,
       TramFront,
+      TrainFront,
       BusFront,
       X,
       Navigation,
@@ -60,99 +68,13 @@ const icons = () =>
       Video,
     },
   });
-const routes = [
-  {
-    no: "9",
-    end: "Gocławek",
-    from: "P+R Al. Krakowska",
-    names: [
-      "Pl. Zawiszy",
-      "Pl. Starynkiewicza",
-      "Dw. Centralny",
-      "Centrum",
-      "Muzeum Narodowe",
-      "Most Poniatowskiego",
-      "Rondo Waszyngtona",
-    ],
-    pts: [
-      [-1540, 566],
-      [-1100, 383],
-      [-654, 244],
-      [0, 20],
-      [625, -202],
-      [1540, -538],
-      [2830, -1002],
-    ],
-    color: "#ed321c",
-    times: [0, 3, 6, 9, 12, 16, 20],
-    delays: [20, 35, 75, 120, 168, 112, 65],
-  },
-  {
-    no: "18",
-    end: "Żerań FSO",
-    from: "Służewiec",
-    names: [
-      "Pl. Konstytucji",
-      "Hoża",
-      "Centrum",
-      "Metro Świętokrzyska",
-      "Królewska",
-      "Pl. Bankowy",
-    ],
-    pts: [
-      [567, 1090],
-      [281, 586],
-      [0, 20],
-      [-243, -473],
-      [-367, -722],
-      [-496, -1420],
-    ],
-    color: "#624fff",
-    times: [0, 3, 6, 9, 12, 16],
-    delays: [10, 5, 20, 36, 90, 120],
-  },
-  {
-    no: "175",
-    end: "Pl. Piłsudskiego",
-    from: "Lotnisko Chopina",
-    bus: true,
-    names: [
-      "Pl. Zawiszy",
-      "Dw. Centralny",
-      "Centrum",
-      "Foksal",
-      "Ordynacka",
-      "Uniwersytet",
-      "Pl. Piłsudskiego",
-    ],
-    pts: [
-      [-1540, 566],
-      [-654, 244],
-      [0, 20],
-      [662, -295],
-      [615, -536],
-      [564, -975],
-      [180, -1210],
-    ],
-    color: "#087588",
-    times: [0, 4, 8, 11, 13, 16, 19],
-    delays: [72, 120, 215, 156, 182, 121, 88],
-  },
-];
-let route = routes[0],
-  minute = 7.6,
-  rate = 1,
-  playing = !matchMedia("(prefers-reduced-motion: reduce)").matches,
-  follow = false,
-  overview = false;
-let start = 17 * 60 + 32;
 function time(n) {
   return [Math.floor(n / 60) % 24, Math.floor(n % 60)]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 }
 const icon = (name) => '<i data-lucide="' + name + '"></i>';
-const badge = (r) => icon(r.bus ? "bus-front" : "tram-front") + r.no;
+const badge = (r) => icon(styles[r.mode][2]) + r.no;
 const fmt = (n) =>
   "+" +
   Math.floor(n / 60) +
@@ -167,336 +89,211 @@ const metrics = (await (await fetch("./metrics.csv")).text())
     let [name, ...values] = row.split(",");
     return { name, values: values.map(Number) };
   });
-const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(42, 1, 8, 15000);
-scene.background = new T.Color(0xdde4e6);
-scene.fog = new T.FogExp2(0xdde4e6, 0.00024);
-const renderer = new T.WebGLRenderer({
-  antialias: true,
-  powerPreference: "high-performance",
+let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches,
+  minute = 0,
+  start = 0,
+  rate = 1,
+  route,
+  pose,
+  model,
+  spin = 0,
+  grab = null,
+  elapsed = 0,
+  follow = false,
+  dusk = 0,
+  variant = 0,
+  last = "",
+  modelIndex = 0;
+const mobile = () => window.innerWidth <= 790;
+const escapeText = (s) =>
+  String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const clean = (s) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replaceAll("ł", "l");
+const linesPromise = compressed("./journeys.json.gz");
+await terrain();
+const world = new World($("world"));
+world.hour = 15.65;
+world.date = new Date(2026, 5, 21);
+world.sun();
+const scene = world.scene;
+const lines = (await linesPromise).sort((a, b) =>
+  a.no.localeCompare(b.no, "pl", { numeric: true }),
+);
+const map = await transitMap(world, lines, (st) => {
+  if (typeof st === "number") stopFocus(st);
+  else {
+    $("query").value = st.name;
+    list(st.lines.split(","));
+  }
 });
-renderer.setPixelRatio(Math.min(1.7, devicePixelRatio));
-$("world").append(renderer.domElement);
-let width,
-  height,
-  scale = 1,
-  angle = -0.41,
-  tilt = 0.95,
-  tx = 0,
-  tz = 0,
-  x = 0,
-  z = 0,
-  zoom = 1,
-  theta = -0.41,
-  pitch = 0.95;
-const mobile = () => width <= 790;
-function resize() {
-  width = $("world").clientWidth;
-  height = $("world").clientHeight;
-  renderer.setSize(width, height);
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
+const state = map.state;
+for (const line of lines) {
+  line.search = clean(
+    [
+      line.no,
+      line.agency,
+      ...new Set(line.variants.flatMap((v) => v.stops.map((s) => s[0]))),
+    ].join(" "),
+  );
+  line.zones = new Set(
+    line.variants.flatMap((v) => v.stops.flatMap((s) => s[1].split("+"))),
+  );
 }
-resize();
-const data = await fetch("./city.json").then((r) => r.json());
-const world = city(scene, data);
-function lighting(scene) {
-  scene.add(new T.HemisphereLight(0xeeffff, 0x899cff, 2));
-  const light = new T.DirectionalLight(0xffffff, 2.1);
-  light.position.set(6, 12, 7);
-  scene.add(light);
-}
-lighting(scene);
 const view = new T.Scene(),
-  miniCam = new T.OrthographicCamera(-9, 9, 4, -4, 0.1, 100),
+  miniCam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500),
   mini = new T.WebGLRenderer({ antialias: true, alpha: true });
-mini.setPixelRatio(2);
+mini.setPixelRatio(Math.min(2, devicePixelRatio));
 $("train").append(mini.domElement);
-lighting(view);
-miniCam.position.set(12, 6, 22);
-miniCam.lookAt(0, 1.3, 0);
+const env = new T.PMREMGenerator(mini);
+const room = new RoomEnvironment();
+view.environment = env.fromScene(room, 0.04).texture;
+room.dispose();
+env.dispose();
+view.environmentIntensity = 0.58;
+mini.toneMapping = T.ACESFilmicToneMapping;
+mini.toneMappingExposure = 0.88;
+function lights(target) {
+  const light = new T.DirectionalLight(0xfff3e5, 2.1);
+  light.position.set(6, 11, 8);
+  const rim = new T.DirectionalLight(0xddeeff, 1.9);
+  rim.position.set(-5, 5, -4);
+  target.add(new T.HemisphereLight(0xfffafe, 0x8490ab, 1.4), light, rim);
+}
+lights(view);
+lights(scene);
+// Soft contact shadow for the rotating studio model. Do not bake it into exports.
+const shadowCanvas = document.createElement("canvas");
+shadowCanvas.width = 1024;
+shadowCanvas.height = 128;
+const shadowCtx = shadowCanvas.getContext("2d");
+shadowCtx.filter = "blur(11px)";
+shadowCtx.fillStyle = "#101e2b";
+shadowCtx.fillRect(40, 34, 944, 60);
+const shadow = new T.Mesh(
+  new T.PlaneGeometry(1, 1),
+  new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(shadowCanvas),
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  }),
+);
+shadow.rotation.x = -Math.PI / 2;
+view.add(shadow);
+miniCam.position.set(61, 20, 78);
+miniCam.lookAt(0, 1.8, 0);
+let tiltMini = 12,
+  desiredTilt = 12,
+  zoomMini = 1,
+  aimZoom = 1,
+  cab = 0,
+  aimCab = 0,
+  aimSpin = 0;
+function poseMini(name) {
+  const span = model.mini.userData.span;
+  aimZoom = name === "cab" ? Math.max(1.58, span / 7.9) : 1;
+  aimCab = name === "cab" ? span * 0.5 - 1.6 : 0;
+  desiredTilt =
+    name === "roof" ? 82 : name === "side" ? 2 : name === "cab" ? 7 : 12;
+  aimSpin = name === "cab" ? -0.42 : name === "reset" ? 0 : 0.664;
+  for (const button of $("viewOptions").children)
+    button.classList.toggle(
+      "on",
+      button.dataset.pose === name && name !== "reset",
+    );
+}
+for (const button of $("viewOptions").children)
+  if (button.dataset.pose) button.onclick = () => poseMini(button.dataset.pose);
+$("exportModel").onclick = async () => {
+  const button = $("exportModel");
+  button.disabled = true;
+  button.textContent = "Saving…";
+  const root = vehicle(route.mode, modelIndex, route.no, route.end, true);
+  root.name = fleet[route.mode][modelIndex][0];
+  root.userData.sections.forEach(
+    ({ segment }, i) => (segment.name = "Section " + (i + 1)),
+  );
+  root.userData = {};
+  try {
+    const { GLTFExporter } =
+      await import("three/addons/exporters/GLTFExporter.js");
+    const data = await new GLTFExporter().parseAsync(root, { binary: true });
+    const url = URL.createObjectURL(
+      new Blob([data], { type: "model/gltf-binary" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = root.name + ".glb";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    console.error(e);
+    show("Export failed", "<p>Unable to export this model. Please retry.</p>");
+  } finally {
+    dispose(root);
+    button.disabled = false;
+    button.textContent = "Save GLB";
+  }
+};
+$("train").onwheel = (e) => {
+  if (document.body.classList.contains("inspecting")) {
+    e.preventDefault();
+    aimZoom = Math.min(
+      14,
+      Math.max(0.78, aimZoom * Math.exp(-e.deltaY * 0.0018)),
+    );
+  }
+};
 function sizeMini() {
   const w = $("train").clientWidth,
     h = $("train").clientHeight;
-  if (!w || !h) return;
+  if (!w || !h || !model) return;
   mini.setSize(w, h);
-  const size = Math.max(
-    9,
-    ((document.body.classList.contains("inspecting") ? 5.25 : 2.9) * w) / h,
+  const half = Math.max(
+    model.mini.userData.span * 0.57 + 1.1,
+    ((document.body.classList.contains("inspecting") ? 5 : 3.14) * w) / h,
   );
-  miniCam.left = -size;
-  miniCam.right = size;
-  miniCam.top = (size * h) / w;
+  miniCam.left = -half;
+  miniCam.right = half;
+  miniCam.top = (half * h) / w;
   miniCam.bottom = -miniCam.top;
   miniCam.updateProjectionMatrix();
 }
-sizeMini();
 window.onresize = () => {
-  resize();
   sizeMini();
-};
-function point(r, m) {
-  let i = r.times.findIndex((t) => t >= m);
-  if (i < 1) i = i === 0 ? 1 : r.times.length - 1;
-  const a = r.pts[i - 1],
-    b = r.pts[i],
-    f = (m - r.times[i - 1]) / (r.times[i] - r.times[i - 1]);
-  return {
-    i,
-    x: a[0] + (b[0] - a[0]) * f,
-    z: a[1] + (b[1] - a[1]) * f,
-    rot: Math.atan2(a[1] - b[1], b[0] - a[0]),
-  };
-}
-function glow() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const ctx = c.getContext("2d"),
-    g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, "white");
-  g.addColorStop(0.26, "#ffffff8a");
-  g.addColorStop(1, "#ffffff00");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  return new T.CanvasTexture(c);
-}
-const texture = glow(),
-  labels = [];
-function label(css, text, pos, fn) {
-  let node = document.createElement(fn ? "button" : "div");
-  node.className = css;
-  node.innerHTML = text;
-  if (fn) node.onclick = fn;
-  $("labels").append(node);
-  const entry = { node, pos, css };
-  labels.push(entry);
-  return entry;
-}
-for (const [n, a, b] of [
-  ["ŚRÓDMIEŚCIE", 130, -738],
-  ["POWIŚLE", 1220, -945],
-  ["WOLA", -1650, -705],
-  ["OCHOTA", -1390, 1060],
-  ["MIRÓW", -1120, -470],
-  ["SOLEC", 1160, 415],
-  ["UJAZDÓW", 620, 1300],
-  ["PRAGA", 2310, -1600],
-])
-  label("district", n, [a, 16, b]);
-for (const r of routes) {
-  let group = new T.Group();
-  scene.add(group);
-  r.group = group;
-  const path = new T.CurvePath();
-  r.pts
-    .slice(1)
-    .forEach(([x, z], i) =>
-      path.add(
-        new T.LineCurve3(
-          new T.Vector3(r.pts[i][0], 11, r.pts[i][1]),
-          new T.Vector3(x, 11, z),
-        ),
-      ),
-    );
-  r.tracks = [];
-  for (const [radius, opacity] of [
-    [5.7, 1],
-    [10, 0.17],
-    [17, 0.09],
-    [27, 0.04],
-  ]) {
-    const mesh = new T.Mesh(
-      new T.TubeGeometry(path, 140, radius, 6),
-      new T.MeshBasicMaterial({
-        color: r.color,
-        transparent: true,
-        opacity,
-        depthTest: false,
-        depthWrite: false,
-        blending: T.NormalBlending,
-      }),
-    );
-    mesh.renderOrder = 4;
-    group.add(mesh);
-    r.tracks.push(mesh);
+  if (route) {
+    chart();
+    update(true);
   }
-  // A vertical, scale-accurate profile above each route. One second = 1.2 map units.
-  r.profile = new T.Group();
-  group.add(r.profile);
-  const verts = [],
-    colors = [],
-    outline = [],
-    pins = [];
-  const top = new T.Color(r.color);
-  const at = (i, upper) => [
-    r.pts[i][0],
-    upper ? r.delays[i] * 1.2 : 0,
-    r.pts[i][1],
-  ];
-  for (let i = 0; i < r.pts.length; i++) {
-    outline.push(...at(i, true));
-    pins.push(...at(i, false), ...at(i, true));
-    if (i === 0) continue;
-    for (const [idx, upper] of [
-      [i - 1, false],
-      [i, true],
-      [i, false],
-      [i - 1, false],
-      [i - 1, true],
-      [i, true],
-    ]) {
-      verts.push(...at(idx, upper));
-      colors.push(...top.toArray(), upper ? 0.57 : 0.025);
-    }
+};
+function setModel(i) {
+  if (model) {
+    dispose(model.root);
+    dispose(model.mini);
   }
-  function geometry(positions) {
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    return g;
-  }
-  const geo = geometry(verts);
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
-  const veil = new T.Mesh(
-    geo,
-    new T.MeshBasicMaterial({
-      side: T.DoubleSide,
-      vertexColors: true,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-    }),
-  );
-  veil.renderOrder = 5;
-  r.profile.add(veil);
-  for (const [arr, Kind] of [
-    [outline, T.Line],
-    [pins, T.LineSegments],
-  ]) {
-    const wire = new Kind(
-      geometry(arr),
-      new T.LineBasicMaterial({
-        color: r.color,
-        transparent: true,
-        opacity: 0.94,
-        depthTest: false,
-        depthWrite: false,
-      }),
-    );
-    wire.renderOrder = 6;
-    r.profile.add(wire);
-  }
-  r.profile.position.y = 15;
-  r.stops = new T.Group();
-  group.add(r.stops);
-  r.labels = r.pts.map(([a, b], i) => {
-    for (const [radius, color] of [
-      [18, r.color],
-      [12, 0xffffff],
-      [6, r.color],
-    ]) {
-      const m = new T.Mesh(
-        new T.SphereGeometry(radius, 18, 12),
-        new T.MeshBasicMaterial({ color, depthTest: false, transparent: true }),
-      );
-      m.position.set(a, 13, b);
-      m.renderOrder = 28 - radius;
-      r.stops.add(m);
-    }
-    return label("station", r.names[i], [a, 12, b], () => stopFocus(i));
-  });
-  r.obj = vehicle(r.bus);
-  r.obj.scale.setScalar(r.bus ? 13 : 9.2);
-  group.add(r.obj);
-  r.obj.traverse((m) => {
-    if (m.isMesh) {
-      m.material.transparent = true;
-      m.renderOrder = 32;
-    }
-  });
-  r.mini = vehicle(r.bus, true);
-  view.add(r.mini);
-  const shine = new T.Sprite(
-    new T.SpriteMaterial({
-      map: texture,
-      color: r.color,
-      transparent: true,
-      opacity: 0.14,
-      depthTest: false,
-      blending: T.AdditiveBlending,
-    }),
-  );
-  group.add(shine);
-  shine.renderOrder = 24;
-  r.shine = shine;
-  r.marker = label("marker", badge(r), [0, 0, 0], () => {
-    if (overview) select(r);
-    else toggleFollow();
-  });
-  r.marker.node.style.background = r.color;
-  r.marker.node.style.setProperty("--accent", r.color);
-  r.marker.node.style.borderColor = r.color;
-  r.drops = Array.from({ length: 13 }, (_, i) => {
-    const s = new T.Sprite(
-      new T.SpriteMaterial({
-        map: texture,
-        color: 0xe6ffff,
-        opacity: 0.92,
-        blending: T.AdditiveBlending,
-        depthTest: false,
-      }),
-    );
-    s.scale.setScalar(21);
-    s.renderOrder = 11;
-    r.group.add(s);
-    return s;
-  });
+  modelIndex = i;
+  const make = (detail) => vehicle(route.mode, i, route.no, route.end, detail);
+  model = { root: make(false), mini: make(true), scale: 1 };
+  scene.add(model.root);
+  view.add(model.mini);
+  const [type, id] = fleet[route.mode][i];
+  $("vname").textContent = type + " · " + id;
+  $("vehicleType").textContent =
+    "Change model  " + (i + 1) + "/" + fleet[route.mode].length;
+  $("vehicleType").hidden = fleet[route.mode].length < 2;
+  poseMini("reset");
+  sizeMini();
 }
-const rings = [0, 1].map(() => {
-  const ring = new T.Mesh(
-    new T.RingGeometry(0.955, 1, 80),
-    new T.MeshBasicMaterial({
-      transparent: true,
-      side: T.DoubleSide,
-      depthTest: false,
-      depthWrite: false,
-    }),
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.renderOrder = 6;
-  scene.add(ring);
-  return ring;
-});
-let dusk = 0,
-  nightMode = false,
-  reveal = playing ? 0 : 1,
-  profile = 0;
-let manual = false,
-  mode = "aerial",
-  spin = 0,
-  grab = null;
-function cam(name) {
-  mode = name;
-  for (const c of ["aerial", "orbit", "ride"])
-    $(c).classList.toggle("on", c === name);
-}
-$("aerial").onclick = home;
-$("orbit").onclick = () => {
-  setFollow(true);
-  cam("orbit");
-  pitch = 1.07;
-  scale = 1.57;
-};
-$("ride").onclick = () => {
-  setFollow(true);
-  cam("ride");
-  pitch = 1.11;
-  scale = 2.7;
-};
-$("theme").onclick = () => {
-  const dark = (nightMode = document.body.classList.toggle("night"));
-  $("theme").innerHTML = icon(dark ? "sun" : "moon");
-  icons();
-};
+$("vehicleType").onclick = () =>
+  setModel((modelIndex + 1) % fleet[route.mode].length);
 let separation = 0;
 $("split").onclick = () => {
   const open = $("split").ariaPressed !== "true";
@@ -507,7 +304,10 @@ $("split").onclick = () => {
 function inspect() {
   const open = document.body.classList.toggle("inspecting");
   if (!open && $("split").ariaPressed === "true") $("split").click();
-  if (!open) separation = 0;
+  if (!open) {
+    separation = 0;
+    poseMini("reset");
+  }
   $("inspect").innerHTML = icon(open ? "x" : "expand");
   $("inspect").ariaLabel = $("inspect").title = open
     ? "Close inspection"
@@ -521,24 +321,27 @@ window.addEventListener("keydown", (e) => {
     inspect();
 });
 $("train").onpointerdown = (e) => {
-  grab = e.clientX;
+  grab = [e.clientX, e.clientY];
   $("train").setPointerCapture(e.pointerId);
 };
 $("train").onpointermove = (e) => {
   if (grab !== null) {
-    spin += (e.clientX - grab) * 0.012;
-    grab = e.clientX;
+    aimSpin += (e.clientX - grab[0]) * 0.009;
+    desiredTilt = Math.min(
+      87,
+      Math.max(-20, desiredTilt + (e.clientY - grab[1]) * 0.32),
+    );
+    grab = [e.clientX, e.clientY];
   }
 };
 $("train").onpointerup = $("train").onpointercancel = () => (grab = null);
 new ResizeObserver(sizeMini).observe($("train"));
 
-let last = "",
-  elapsed = 0;
 function chart() {
   $("ticks").replaceChildren(
     ...route.times.map((t, i) => {
       const b = document.createElement("button");
+      b.dataset.index = i;
       b.style.left = (100 * t) / route.times.at(-1) + "%";
       b.title = route.names[i] + " · " + time(start + t);
       b.textContent = route.names[i]
@@ -547,6 +350,9 @@ function chart() {
         .replace("Most Poniatowskiego", "Poniatowski")
         .replace("Rondo Waszyngtona", "Waszyngtona")
         .replace("Metro Świętokrzyska", "Świętokrzyska");
+      const span = document.createElement("span");
+      span.textContent = b.textContent;
+      b.replaceChildren(span);
       b.onclick = () => {
         minute = t;
         setPlay(false);
@@ -557,8 +363,22 @@ function chart() {
     }),
   );
 
+  const count = mobile()
+    ? 2
+    : Math.min(7, Math.max(2, Math.floor($("ruler").clientWidth / 146)));
+  const ticks = [...$("ticks").children];
+  let prev = -Infinity;
+  ticks.forEach((b, i) => {
+    const f = route.times[i] / route.times.at(-1);
+    if (
+      i !== ticks.length - 1 &&
+      (f - prev < (prev === 0 ? 1.17 : 0.91) / count || 1 - f < 1.17 / count)
+    )
+      b.hidden = true;
+    else prev = f;
+  });
   const points = route.delays.map((v, i) => [
-    (i * 280) / (route.delays.length - 1),
+    (route.times[i] * 280) / route.times.at(-1),
     66 - v * 0.24,
   ]);
   let d = "M" + points[0].join(",");
@@ -566,9 +386,20 @@ function chart() {
     let [a, b] = points[i - 1],
       [x, y] = points[i];
     d +=
-      " C" + (a + 20) + " " + b + " " + (x - 20) + " " + y + " " + x + " " + y;
+      " C" +
+      (a + (x - a) * 0.4) +
+      " " +
+      b +
+      " " +
+      (x - (x - a) * 0.4) +
+      " " +
+      y +
+      " " +
+      x +
+      " " +
+      y;
   }
-  const frac = minute / route.times.at(-1);
+
   $("chart").innerHTML =
     '<svg viewBox="0 0 280 72" preserveAspectRatio="none"><defs><linearGradient id="tint" x2="0" y2="1"><stop stop-color="#ed321c" stop-opacity=".33"/><stop offset="1" stop-color="#ed321c" stop-opacity="0"/></linearGradient></defs>' +
     [14, 38, 62]
@@ -596,7 +427,7 @@ function chart() {
 }
 function update(force = false) {
   const r = route,
-    p = point(r, minute),
+    p = locate(r, minute),
     i = p.i,
     delay = r.delays[i],
     end = r.times.at(-1);
@@ -619,15 +450,7 @@ function update(force = false) {
   for (const attr of ["x1", "x2"]) $("trackline").setAttribute(attr, pt.x);
   $("trackdot").setAttribute("cx", pt.x);
   $("trackdot").setAttribute("cy", pt.y);
-  $("speed").textContent =
-    Math.round(
-      36 *
-        Math.min(
-          1,
-          Math.abs(minute - r.times[i - 1]) * 2,
-          Math.abs(minute - r.times[i]) * 2,
-        ),
-    ) + " km/h";
+  $("speed").textContent = Math.round(p.speed) + " km/h";
   $("playtime").textContent = time(start + minute);
   $("until").textContent = time(start + end);
   $("clock").textContent = time(start + minute) + " WAW";
@@ -660,7 +483,7 @@ function update(force = false) {
           '" data-id="' +
           j +
           '"><b></b><span>' +
-          n +
+          escapeText(n) +
           (j === i ? "<small>Next stop</small>" : "") +
           "</span><time>" +
           time(start + r.times[j] + r.delays[j] / 60) +
@@ -672,85 +495,6 @@ function update(force = false) {
     .forEach((el) => (el.onclick = () => stopFocus(+el.dataset.id)));
   icons();
 }
-function styleRoutes() {
-  for (const r of routes) {
-    const active = r === route;
-    r.group.visible = active || overview;
-    r.stops.visible = active && !overview;
-    r.mini.visible = active;
-    r.labels.forEach((l) => (l.visible = active && !overview));
-    r.marker.visible = active || overview;
-    r.marker.node.innerHTML = badge(r);
-  }
-  for (const r of routes)
-    r.labels.forEach((l, i) => {
-      l.node.textContent = r.names[i];
-      if ($("profile").ariaPressed === "true") {
-        const value = document.createElement("b");
-        value.textContent = fmt(r.delays[i]);
-        value.style.color = r.color;
-        l.node.append(value);
-      }
-    });
-  $("explore").classList.toggle("selected", !overview);
-  $("fleet").classList.toggle("selected", overview);
-  update(true);
-}
-function select(r) {
-  route = r;
-  overview = false;
-  minute = r.times[2] + 0.57 * (r.times[3] - r.times[2]);
-  $("lineNo").innerHTML = badge(r);
-  $("lineNo").style.background = r.color;
-  $("destination").textContent = r.end;
-  $("origin").textContent = "From " + r.from;
-  $("mobile").innerHTML = badge(r) + " · Journey";
-  $("vname").textContent =
-    (r.bus ? "Bus " : "Tram ") +
-    r.no +
-    "  ·  " +
-    (r.bus ? "5612" : r.no === "9" ? "3124" : "2841");
-  chart();
-  styleRoutes();
-  home();
-  $("modal").close();
-  icons();
-}
-function setFollow(v) {
-  follow = v;
-  cam("aerial");
-  $("follow").classList.toggle("locked", v);
-  $("follow").innerHTML =
-    icon(v ? "navigation" : "scan") +
-    (v ? "Following vehicle" : "Follow vehicle");
-  icons();
-}
-function home() {
-  manual = false;
-  setFollow(false);
-  tx = -185;
-  tz = 0;
-  theta = -0.41;
-  pitch = 0.95;
-  scale = overview ? 0.79 : 1;
-}
-function toggleFollow() {
-  if (follow) home();
-  else {
-    setFollow(true);
-    pitch = 0.92;
-    scale = 1.85;
-    $("panel").classList.remove("open");
-  }
-}
-function stopFocus(i) {
-  manual = true;
-  setFollow(false);
-  [tx, tz] = route.pts[i];
-  scale = 1.65;
-  $("modal").close();
-  $("panel").classList.remove("open");
-}
 function show(title, html) {
   $("heading").textContent = title;
   $("content").innerHTML = html;
@@ -761,44 +505,6 @@ $("close").onclick = () => $("modal").close();
 $("modal").onclick = (e) => {
   if (e.target === $("modal")) $("modal").close();
 };
-document.querySelector(".line").onclick = () => {
-  show(
-    "Choose a line",
-    '<p>Simulated journeys through central Warsaw</p><label class="departure">Departure time <input id="depart" type="time" value="' +
-      time(start) +
-      '"></label>' +
-      routes
-        .map(
-          (r) =>
-            '<button><span class="badge">' +
-            badge(r) +
-            "</span><span>" +
-            r.end +
-            "<p>From " +
-            r.from +
-            "</p></span></button>",
-        )
-        .join(""),
-  );
-  $("content")
-    .querySelectorAll("button")
-    .forEach(
-      (b, i) =>
-        (b.onclick = () => {
-          const t = $("depart").value;
-          if (t) {
-            const [h, m] = t.split(":").map(Number);
-            start = h * 60 + m;
-          }
-          select(routes[i]);
-        }),
-    );
-};
-$("about").onclick = $("info").onclick = () =>
-  show(
-    "About this simulation",
-    "<p>Explore central Warsaw with three illustrative journeys. Positions, departure times, delays and vehicle IDs are simulated. The highlighted lines connect selected stops schematically.</p><p>Drag the map to move, scroll to zoom, or right-drag to rotate. Select a stop to fly there. Select a stop on the timeline to pause there. Delay profile shows the forecast at each stop as a vertical line. Taller lines indicate longer delays.</p><p>City geometry from OpenStreetMap via OpenFreeMap.</p>",
-  );
 function insights(index = 0) {
   const items = metrics
     .slice()
@@ -817,7 +523,7 @@ function insights(index = 0) {
             '<button class="' +
             (index === i ? "current" : "") +
             '">' +
-            n +
+            escapeText(n) +
             "</button>",
         )
         .join("") +
@@ -858,13 +564,13 @@ function insights(index = 0) {
 $("insights").onclick = () => insights();
 $("schedule").onclick = () => {
   show(
-    "Stop predictions",
+    "Journey timetable",
     '<div class="row">Stop <span>Scheduled / ETA / Delay</span></div>' +
       route.names
         .map(
           (n, i) =>
             '<button class="row">' +
-            n +
+            escapeText(n) +
             '<time style="margin-left:auto">' +
             time(start + route.times[i]) +
             " → " +
@@ -874,39 +580,11 @@ $("schedule").onclick = () => {
             "</span></button>",
         )
         .join("") +
-      "<p>Times rounded down to the minute. Select a stop to locate it on the map.</p>",
+      "<p>Simulated delays. Times rounded down to the minute. Select a stop to locate it on the map.</p>",
   );
   $("content")
     .querySelectorAll("button")
     .forEach((b, i) => (b.onclick = () => stopFocus(i)));
-};
-$("fleet").onclick = () => {
-  overview = true;
-  styleRoutes();
-  home();
-};
-$("explore").onclick = () => {
-  overview = false;
-  styleRoutes();
-  home();
-};
-$("profile").onclick = () => {
-  const enabled = $("profile").ariaPressed !== "true";
-  $("profile").ariaPressed = String(enabled);
-  if (enabled && pitch < 0.1) pitch = 0.91;
-  styleRoutes();
-};
-$("follow").onclick = toggleFollow;
-$("center").onclick = home;
-$("mobile").onclick = () => $("panel").classList.toggle("open");
-$("layers").onclick = () => ($("layerlist").hidden = !$("layerlist").hidden);
-$("build").onchange = (e) =>
-  (world.blocks.visible = world.edges.visible = e.target.checked);
-$("traffic").onchange = (e) => (world.dots.visible = e.target.checked);
-$("dimension").onclick = () => {
-  setFollow(false);
-  pitch = pitch > 0.1 ? 0.01 : 0.95;
-  theta = pitch > 0.1 ? -0.41 : 0;
 };
 $("expand").onclick = async () => {
   if (document.fullscreenElement) await document.exitFullscreen();
@@ -915,14 +593,14 @@ $("expand").onclick = async () => {
       .requestFullscreen()
       .catch(() => document.body.classList.toggle("full"));
 };
-function zoomBy(f) {
-  scale = Math.max(0.56, Math.min(3.2, scale * f));
-}
-$("plus").onclick = () => zoomBy(1.3);
-$("minus").onclick = () => zoomBy(1 / 1.3);
 $("scrub").oninput = (e) => {
   minute = (+e.target.value / 1000) * route.times.at(-1);
   update();
+  if (!state.network) {
+    pose = locate(route, minute);
+    world.flight = null;
+    world.set({ x: pose.x, y: pose.y });
+  }
 };
 $("rate").onclick = () => {
   rate = rate === 1 ? 4 : rate === 4 ? 12 : 1;
@@ -935,204 +613,415 @@ function setPlay(v) {
   icons();
 }
 $("play").onclick = () => setPlay(!playing);
-const canvas = renderer.domElement;
-let drag;
-canvas.onwheel = (e) => {
-  e.preventDefault();
-  zoomBy(Math.exp(-e.deltaY * 0.0015));
+function list(ids) {
+  const query = clean($("query").value.trim());
+  const found = lines.filter(
+    (l) =>
+      (!ids || ids.includes(l.no)) &&
+      (state.filter === "all" || l.mode === state.filter) &&
+      (state.region === "all" || l.zones.has(state.region)) &&
+      (!query || l.search.includes(query)),
+  );
+  found.sort(
+    (a, b) =>
+      Number(b.no.toLowerCase() === query) -
+      Number(a.no.toLowerCase() === query),
+  );
+  world.dirty = true;
+  state.visibleLines = new Set(found.map((l) => l.no));
+  const platforms = new Set();
+  for (const l of found)
+    if (l.agency === "WTP")
+      for (const v of l.variants)
+        for (const s of v.stops)
+          if (state.region === "all" || s[1].includes(state.region))
+            platforms.add(s[5]);
+  $("coverage").textContent =
+    found.length +
+    (found.length === 1 ? " line · " : " lines · ") +
+    (platforms.size
+      ? platforms.size.toLocaleString("en-US") + " WTP platforms"
+      : found.length
+        ? "Regional rail"
+        : "Adjust filters");
+  $("results").replaceChildren(
+    ...found.map((l) => {
+      const button = document.createElement("button"),
+        v = l.variants[0],
+        end = v.stops.at(-1)[0];
+      button.innerHTML =
+        '<span class="badge" style="background:' +
+        styles[l.mode][1] +
+        '">' +
+        badge(l) +
+        "</span><span>" +
+        escapeText(end) +
+        "<small>" +
+        escapeText(v.stops[0][0]) +
+        " · " +
+        l.agency +
+        "</small></span>";
+      button.onclick = () => {
+        let j = l.variants.findIndex((v) =>
+          v.stops.some(
+            (s) =>
+              clean(s[0]).includes(query) &&
+              (state.region === "all" || s[1].includes(state.region)),
+          ),
+        );
+        if (j === -1 && state.region !== "all")
+          j = l.variants.findIndex((v) =>
+            v.stops.some((s) => s[1].includes(state.region)),
+          );
+        select(l, Math.max(0, j), query);
+      };
+      return button;
+    }),
+  );
+  icons();
+  if (!found.length)
+    $("results").textContent = "No matching lines. Try another mode or zone.";
+  $("results").scrollTop = 0;
+}
+function network(on) {
+  state.network = on;
+  world.networkOpen = on;
+  world.resize();
+  world.flags.photo = !on && $("photo").checked;
+  world.set({});
+  document.body.classList.toggle("networking", on);
+  $("panel").classList.remove("open");
+  $("network").hidden = !on;
+  $("explore").classList.toggle("selected", !on);
+  $("fleet").classList.toggle("selected", on);
+  if (on) {
+    setFollow(false);
+    route.labels.forEach((b) => (b.hidden = true));
+    list();
+    world.fly(map.frame(state.region));
+  } else home();
+}
+$("netClose").onclick = $("explore").onclick = () => network(false);
+$("fleet").onclick = document.querySelector(".line").onclick = () =>
+  network(true);
+$("query").oninput = () => list();
+for (const b of $("regions").children) {
+  b.classList.toggle("on", b.dataset.zone === "all");
+  b.onclick = () => {
+    state.region = b.dataset.zone;
+    for (const a of $("regions").children) a.classList.toggle("on", a === b);
+    world.fly(map.frame(state.region));
+    list();
+  };
+}
+for (const type of ["all", "tram", "bus", "metro", "rail"]) {
+  const b = document.createElement("button");
+  b.textContent = type === "all" ? "All" : styles[type][0];
+  if (type !== "all") b.style.setProperty("--mode", map.modeColors[type]);
+  b.classList.toggle("on", type === "all");
+  b.onclick = () => {
+    state.filter = type;
+    for (const a of $("modes").children) a.classList.toggle("on", a === b);
+    list();
+  };
+  $("modes").append(b);
+}
+function select(l, j = 0, query = "") {
+  const v = l.variants[j];
+  variant = j;
+  route = journey(l, v);
+  start = route.start || 17 * 60;
+  const at = query
+    ? route.names.findIndex((n) => clean(n).includes(query))
+    : -1;
+  minute =
+    at >= 0 ? Math.max(0, route.times[at] - 0.45) : route.times.at(-1) * 0.43;
+  pose = locate(route, minute);
+  route.marker = { node: $("pin") };
+  $("pin").style.background = $("lineNo").style.background = route.color;
+  $("pin").style.setProperty("--accent", route.color);
+  $("lineNo").innerHTML = badge(route);
+  $("mobile").innerHTML = badge(route) + " · Journey";
+  $("origin").textContent = "From " + route.from;
+  $("destination").textContent = route.end;
+  $("destination").title = route.end;
+  $("variants").textContent =
+    l.variants.length + " variant" + (l.variants.length === 1 ? "" : "s");
+  $("reverse").disabled = !l.variants.some((a) => a.direction !== v.direction);
+  $("labels").replaceChildren($("pin"));
+  route.labels = route.names.map((n, i) => {
+    const b = document.createElement("button");
+    b.className = "station";
+    b.hidden = true;
+    b.textContent = n;
+    const delay = document.createElement("b");
+    delay.textContent = fmt(route.delays[i]);
+    delay.style.color = route.color;
+    delay.hidden = !state.profile;
+    b.append(delay);
+    b.onclick = () => stopFocus(i);
+    $("labels").append(b);
+    return b;
+  });
+  setModel(l.agency === "KM" ? 1 : l.agency === "WKD" ? 2 : 0);
+  $("modal").close();
+  network(false);
+  chart();
+  update(true);
+  icons();
+}
+$("variants").onclick = () => {
+  show(
+    "Line " + route.no + " · Variants",
+    "<p>Choose a recorded stop pattern and sample departure.</p>" +
+      route.variants
+        .map(
+          (v, i) =>
+            '<button class="var ' +
+            (i === variant ? "chosen" : "") +
+            '"><span>' +
+            escapeText(v.stops[0][0]) +
+            " → " +
+            escapeText(v.stops.at(-1)[0]) +
+            "<small>" +
+            v.stops.length +
+            " stops · " +
+            time(v.stops[0][2] / 60) +
+            " · " +
+            (v.stops.at(-1)[4] - v.stops[0][4]) / 1000 +
+            " km</small></span></button>",
+        )
+        .join(""),
+  );
+  [...$("content").querySelectorAll("button")].forEach(
+    (b, j) => (b.onclick = () => select(route, j)),
+  );
 };
-canvas.oncontextmenu = (e) => e.preventDefault();
-canvas.onpointerdown = (e) => {
-  manual = true;
-  drag = [e.clientX, e.clientY, e.button];
-  canvas.setPointerCapture(e.pointerId);
+$("reverse").onclick = () =>
+  select(
+    route,
+    route.variants.findIndex(
+      (v) => v.direction !== route.variants[variant].direction,
+    ),
+  );
+function setFollow(v, type = "aerial") {
+  follow = v;
+  world.ride = null;
+  world.orbit = false;
+  for (const el of $("cams").children)
+    el.classList.toggle("on", el.id === type);
+  $("follow").innerHTML =
+    icon(v ? "navigation" : "scan") +
+    (v ? "Following vehicle" : "Follow vehicle");
+  $("follow").classList.toggle("locked", v);
+  icons();
+}
+function fly(dest, duration = 1100) {
+  world.fly(dest, duration);
+}
+function home() {
+  setFollow(false);
+  if (state.network) fly(map.frame(state.region));
+  else
+    fly({
+      x: pose.x,
+      y: pose.y,
+      z: 28,
+      tilt: 60,
+      yaw: 26,
+      r: mobile() ? 1050 : 1400,
+    });
+}
+function stopFocus(i) {
+  setFollow(false);
+  $("modal").close();
+  $("panel").classList.remove("open");
+  const [x, y] = route.pts[i];
+  fly({ x, y, z: 5, r: 340, tilt: 58 });
+}
+function track(type) {
+  setFollow(true, type);
+  $("panel").classList.remove("open");
+  const camera = () => ({
+    x: pose.x,
+    y: pose.y,
+    z: type === "ride" ? 4 : 11,
+    r:
+      type === "ride"
+        ? route.mode === "rail" || route.mode === "metro"
+          ? 156
+          : 76
+        : type === "orbit"
+          ? 265
+          : 520,
+    tilt: type === "ride" ? 70 : 62,
+    yaw: type === "ride" ? pose.yaw + 26 : world.view.yaw,
+  });
+  fly(camera());
+  world.ride = camera;
+  world.orbit = type === "orbit";
+}
+$("whole").onclick = () => {
+  setFollow(false);
+  $("panel").classList.remove("open");
+  const paths = route.path.map(([x, y]) => ({ x, u: x, y, v: y }));
+  fly(fit(paths, world));
+};
+$("center").onclick = $("aerial").onclick = home;
+$("ride").onclick = () => track("ride");
+$("orbit").onclick = () => track("orbit");
+$("pin").onclick = $("follow").onclick = () =>
+  follow ? home() : track("aerial");
+$("world").addEventListener("pointerdown", () => {
   setFollow(false);
   $("layerlist").hidden = true;
   $("panel").classList.remove("open");
+});
+$("world").addEventListener(
+  "wheel",
+  () => {
+    if (follow) setFollow(false);
+  },
+  { passive: true },
+);
+$("dimension").onclick = () => {
+  setFollow(false);
+  fly(
+    { tilt: world.view.tilt > 1 ? 0 : 60, yaw: world.view.tilt > 1 ? 0 : 26 },
+    650,
+  );
 };
-canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
-canvas.onpointermove = (e) => {
-  if (!drag) return;
-  const dx = e.clientX - drag[0],
-    dy = e.clientY - drag[1];
-  drag[0] = e.clientX;
-  drag[1] = e.clientY;
-  if (drag[2] === 2) {
-    theta -= dx * 0.006;
-    pitch = Math.min(1.19, Math.max(0.01, pitch + dy * 0.004));
-    return;
+$("theme").onclick = () => {
+  const night = document.body.classList.toggle("night");
+  $("theme").innerHTML = icon(night ? "sun" : "moon");
+  icons();
+};
+$("profile").onclick = () => {
+  state.profile = !state.profile;
+  $("profile").ariaPressed = String(state.profile);
+  route.labels.forEach((b) => (b.lastChild.hidden = !state.profile));
+  if (state.profile && world.view.tilt < 15) fly({ tilt: 53 });
+};
+$("mobile").onclick = () => $("panel").classList.toggle("open");
+$("layers").onclick = () => ($("layerlist").hidden = !$("layerlist").hidden);
+for (const [id, key] of Object.entries({
+  build: "buildings",
+  traffic: "traffic",
+  photo: "photo",
+  trees: "trees",
+}))
+  $(id).onchange = (e) => {
+    world.flags[key] = e.target.checked;
+    world.set({});
+  };
+$("online").onchange = (e) => {
+  world.ground.online = e.target.checked;
+  world.ground.update();
+};
+$("zone").onchange = (e) => (state.zones = e.target.checked);
+$("names").onchange = (e) => {
+  state.labels = e.target.checked;
+  world.dirty = true;
+};
+$("plus").onclick = () => {
+  setFollow(false);
+  fly({ r: world.view.r * 0.63 }, 360);
+};
+$("minus").onclick = () => {
+  setFollow(false);
+  fly({ r: world.view.r * 1.6 }, 360);
+};
+$("credits").onclick =
+  $("about").onclick =
+  $("info").onclick =
+    () =>
+      show(
+        "Warsaw region",
+        `<p>${lines.length} lines · ${map.meta.stops.toLocaleString("en-US")} WTP platforms. ZTM timetable ${map.meta.feed.feed_start_date} – ${map.meta.feed.feed_end_date}. Vehicle positions, delays and assignments are simulated.</p>
+<p>Metro travel times use a sample departure. Railway paths are approximated from tracks and stations. Regional services are clipped to the map. Fare zones are estimates. Check <a class="source" href="https://www.wtp.waw.pl/mapy-schematy/granice-stref-biletowych/">WTP</a> for ticket validity.</p>
+<p><a class="source" href="https://www.ztm.waw.pl/pliki-do-pobrania/dane-rozkladowe/">ZTM Warszawa</a> · Metro Warszawskie · WKD · Koleje Mazowieckie</p>
+<p><a class="source" href="https://www.geoportal.gov.pl/">GUGiK / PZGiK</a> · BDOT10k · PRG · Copernicus DEM GLO-30. Building heights are estimated from storeys.</p>`,
+      );
+function animate(dt, t) {
+  const final = document.body.classList.contains("night") ? 1 : 0;
+  if (dusk !== final) {
+    dusk +=
+      Math.sign(final - dusk) * Math.min(dt * 0.67, Math.abs(final - dusk));
+    world.hour = 15.65 + dusk * 7;
+    world.sun();
   }
-  const k = 3000 / width / zoom;
-  tx = Math.min(
-    2200,
-    Math.max(
-      -2200,
-      tx - k * (dx * Math.cos(angle) + (dy * Math.sin(angle)) / Math.cos(tilt)),
-    ),
-  );
-  tz = Math.min(
-    1700,
-    Math.max(
-      -1700,
-      tz -
-        k * (-dx * Math.sin(angle) + (dy * Math.cos(angle)) / Math.cos(tilt)),
-    ),
-  );
-};
-select(route);
-setPlay(playing);
-const timer = new T.Timer();
-timer.connect(document);
-let prev = -1;
-function render(now) {
-  timer.update(now);
-  const dt = Math.min(0.09, timer.getDelta()),
-    smooth = 1 - Math.exp(-dt * 5.6);
   if (playing) {
     elapsed += dt;
     minute = (minute + (dt * rate) / 15) % route.times.at(-1);
   }
-  if (Math.abs(prev - minute) > 0.014) {
+  pose = locate(route, minute);
+  if (t - (animate.last || 0) > 100) {
     update();
-    prev = minute;
+    animate.last = t;
   }
-  for (const r of routes) {
-    if (!r.group.visible) continue;
-    const m =
-        r === route ? minute : (minute + (r.bus ? 3.2 : 1.55)) % r.times.at(-1),
-      p = point(r, m);
-    r.obj.position.set(p.x, 17, p.z);
-    r.obj.rotation.y = p.rot;
-    r.shine.position.copy(r.obj.position);
-    r.shine.scale.setScalar(131 + 18 * Math.sin(elapsed * 3));
-    r.marker.pos = [p.x, 39, p.z];
-    if (r === route && follow) {
-      tx = p.x;
-      tz = p.z;
-    }
-    if (r === route && !follow && !overview && !drag && !manual && playing) {
-      const dx = p.x - tx,
-        dz = p.z - tz;
-      if (
-        Math.abs(dx) > (mobile() ? 290 : 540) / scale ||
-        Math.abs(dz) > (mobile() ? 360 : 550) / scale
-      ) {
-        tx += (p.x - tx) * dt * 0.65;
-        tz += (p.z - tz) * dt * 0.65;
-      }
-    }
-    r.drops.forEach((s, j) => {
-      const a = point(r, ((elapsed * 0.017 + j / 13) % 1) * r.times.at(-1));
-      s.position.set(a.x, 14, a.z);
-    });
-  }
-  world.step(elapsed);
-  reveal = Math.min(1, reveal + dt * 0.62);
-  dusk += ((nightMode ? 1 : 0) - dusk) * smooth;
-  world.lighting(dusk, reveal);
-  profile += (($("profile").ariaPressed === "true" ? 1 : 0) - profile) * smooth;
-  for (const r of routes) {
-    r.profile.visible = profile > 0.005;
-    r.profile.scale.y = profile;
-  }
-  const idx = point(route, minute).i;
-  rings.forEach((ring, j) => {
-    let f = (elapsed * 0.48 + j * 0.5) % 1;
-    ring.visible = !overview;
-    ring.material.color.set(route.color);
-    ring.position.set(route.pts[idx][0], 9, route.pts[idx][1]);
-    ring.scale.setScalar(22 + f * 87);
-    ring.material.opacity = (1 - f) * 0.82;
-  });
-  if (mode === "orbit" && playing) theta += dt * 0.15;
-  if (mode === "ride") {
-    const target = point(route, minute).rot - Math.PI / 2 + 0.38;
-    theta =
-      angle + Math.atan2(Math.sin(target - angle), Math.cos(target - angle));
-  }
-  x += (tx - x) * smooth;
-  z += (tz - z) * smooth;
-  angle +=
-    Math.atan2(Math.sin(theta - angle), Math.cos(theta - angle)) * smooth;
-  tilt += (pitch - tilt) * smooth;
-  zoom += (scale - zoom) * smooth;
-  const dist =
-    (mobile() ? 1450 : 2610) / zoom / Math.min(2.35, camera.aspect) / 0.7677;
-  camera.position.set(
-    x + dist * Math.sin(tilt) * Math.sin(angle),
-    dist * Math.cos(tilt),
-    z + dist * Math.sin(tilt) * Math.cos(angle),
+  const r = world.view.r,
+    root = model.root;
+  root.visible = !state.network && r < 8500;
+  model.scale = Math.max(
+    1,
+    Math.min(
+      5.5,
+      r / (route.mode === "rail" || route.mode === "metro" ? 1050 : 385),
+    ),
   );
-  camera.lookAt(x, 0, z);
-  camera.setViewOffset(
-    width,
-    height,
-    mobile() ? 0 : -Math.max(width * 0.112, 149),
-    0,
-    width,
-    height,
-  );
-  scene.fog.density = 0.32 / dist;
-  renderer.render(scene, camera);
-  $("dimension").textContent = pitch > 0.1 ? "3D" : "2D";
-  for (const l of labels) {
-    const v = new T.Vector3(...l.pos).project(camera),
-      a = ((v.x + 1) * width) / 2,
-      b = ((1 - v.y) * height) / 2;
-    let visible =
-      l.visible !== false &&
-      v.z < 1 &&
-      v.z > -1 &&
-      a > 0 &&
-      a < width &&
-      b > 0 &&
-      b < height;
-    if (l.css === "marker" && (a < 0 || a > width || b < 0 || b > height))
-      visible = false;
-    if (l.css !== "marker" && !$("names").checked) visible = false;
-    if (l.css === "station" && b < 105 && a > width - 200) visible = false;
-    if (l.css === "district" && (zoom > 1.6 || b < 78 || profile > 0.1))
-      visible = false;
-    if (
-      l.css !== "marker" &&
-      (a < 56 ||
-        a > width - 68 ||
-        (!mobile() &&
-          a < (width <= 1130 ? 382 : Math.min(465, width * 0.24 + 85))) ||
-        b < 21 ||
-        b > height - 95)
-    )
-      visible = false;
-    if (
-      l.css === "station" &&
-      mobile() &&
-      zoom < 1.6 &&
-      !l.node.textContent.startsWith($("next").textContent)
-    )
-      visible = false;
-    l.node.hidden = !visible;
-    if (visible)
-      l.node.style.transform =
-        "translate(" +
-        a +
-        "px," +
-        b +
-        "px) translate(-50%," +
-        (l.css === "station"
-          ? "18px"
-          : l.css === "marker"
-            ? "calc(-100% - 23px)"
-            : "-50%") +
-        ")";
+  if (root.visible) {
+    for (const { segment, offset, length } of root.userData.sections) {
+      const f = model.scale,
+        d = pose.d + offset * f,
+        half = length * f * 0.5;
+      const [x, y] = sample(route.path, d),
+        [a, b] = sample(route.path, d - half),
+        [u, v] = sample(route.path, d + half);
+      segment.position.set(x, y, elev(x, y) + 0.32);
+      segment.rotation.set(Math.PI / 2, 0, Math.atan2(v - b, u - a), "ZXY");
+      segment.scale.setScalar(f);
+    }
   }
-  if (!$("loading").hidden) $("loading").hidden = true;
-  if (!mobile() || $("panel").classList.contains("open")) {
+  if (!state.network && (!mobile() || $("panel").classList.contains("open"))) {
     separation +=
       (($("split").ariaPressed === "true" ? 1 : 0) - separation) *
-      (1 - Math.exp(-dt * 4.2));
-    route.mini.userData.spread(separation);
-    view.rotation.y = spin + 0.13 * Math.sin(elapsed * 0.42);
+      (1 - Math.exp(-dt * 5));
+    model.mini.userData.spread(separation);
+    const m = 1 - Math.exp(-dt * 9);
+    zoomMini += (aimZoom - zoomMini) * m;
+    cab += (aimCab - cab) * m;
+    tiltMini += (desiredTilt - tiltMini) * m;
+    spin += (aimSpin - spin) * m;
+    model.mini.rotation.y =
+      spin +
+      (document.body.classList.contains("inspecting")
+        ? 0
+        : 0.085 * Math.sin(elapsed * 0.44));
+    shadow.position.y = -0.05 - separation * 1.1;
+    shadow.rotation.set(-Math.PI / 2, model.mini.rotation.y, 0, "YXZ");
+    shadow.scale.set(model.mini.userData.span * 1.09, 5.5, 1);
+    shadow.material.opacity =
+      0.32 * (1 - separation) * Math.min(1, Math.max(0, tiltMini / 4));
+    const tilt = (tiltMini * Math.PI) / 180;
+    const p = new T.Vector3(cab, 1.72, 0).applyEuler(model.mini.rotation);
+    miniCam.position
+      .set(61 * Math.cos(tilt), 99 * Math.sin(tilt), 78 * Math.cos(tilt))
+      .add(p);
+    miniCam.lookAt(p);
+    miniCam.zoom = zoomMini;
+    miniCam.updateProjectionMatrix();
     mini.render(view, miniCam);
   }
 }
-renderer.setAnimationLoop(render);
+world.animateTransit = animate;
+world.drawTransit = () => {
+  $("dimension").textContent = world.view.tilt > 1 ? "3D" : "2D";
+  map.draw(route, pose, model, elapsed);
+};
+select(
+  lines.find((l) => l.no === "9"),
+  1,
+  "centrum",
+);
+setPlay(playing);
+$("loading").hidden = true;

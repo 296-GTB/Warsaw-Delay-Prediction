@@ -7,7 +7,10 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-DAY = "2026-12-16"
+import argparse
+parser = argparse.ArgumentParser()
+parser.add_argument("--date", default="2026-12-16")
+DAY = parser.parse_args().date
 
 gps_dir = ROOT / "data" / "raw" / "gps" / DAY
 schedule_file = (
@@ -88,6 +91,7 @@ if not observations:
     raise RuntimeError("No usable GPS observations found")
 
 keys = {r["key"] for r in observations}
+keys.update({(m, l, "") for m, l, _ in keys})
 schedule = defaultdict(list)
 
 print("Loading relevant scheduled stops...", flush=True)
@@ -129,10 +133,13 @@ for obs in observations:
     if scheduled:
         assignment_matches += 1
 
+    time_limit = 1800 if scheduled and obs["key"][2] else 150
+    if not scheduled:
+        scheduled = schedule.get((*obs["key"][:2], ""), [])
     for stop in scheduled:
         offset = obs["seconds"] - stop["seconds"]
 
-        if abs(offset) > 1800:
+        if abs(offset) > time_limit:
             continue
 
         meters = distance(

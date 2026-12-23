@@ -1,0 +1,8 @@
+numpy
+scipy
+pillow
+shapely>=2
+rasterio
+pyproj
+pymupdf
+requests

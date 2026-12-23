@@ -9,7 +9,11 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.request import urlopen
-from urllib.parse import urlencode
+from urllib.parse import urlparse
+import ssl
+import io
+import certifi
+from official_weather import forecast, FIELDS
 from psycopg import sql
 from database import connect
 
@@ -18,8 +22,8 @@ ROOT = Path(__file__).resolve().parent
 day = datetime.now(ZoneInfo("Europe/Warsaw")).date().isoformat()
 
 gtfs_root = ROOT / "data/raw/gtfs"
-gtfs_folder = gtfs_root / day
-archive = gtfs_root / f"warsaw_{day}.zip"
+gtfs_folder = gtfs_root / ("ztm_" + day)
+archive = gtfs_root / f"ztm_{day}.zip"
 
 gtfs_folder.mkdir(parents=True, exist_ok=True)
 
@@ -30,7 +34,7 @@ if not archive.exists():
 
     temporary = archive.with_suffix(".tmp")
 
-    with urlopen("https://mkuran.pl/gtfs/warsaw.zip", timeout=120) as response:
+    with urlopen("https://gtfs.ztm.waw.pl/last/", timeout=180, context=ssl.create_default_context(cafile=certifi.where())) as response:
         with temporary.open("wb") as file:
             shutil.copyfileobj(response, file)
 
@@ -41,68 +45,31 @@ if not archive.exists():
     temporary.replace(archive)
 
 with zipfile.ZipFile(archive) as zipped:
-    for name in [
-        "routes.txt",
-        "trips.txt",
-        "stops.txt",
-        "stop_times.txt",
-        "calendar_dates.txt",
-        "frequencies.txt"
-    ]:
+    with zipped.open("feed_info.txt") as f:
+        info = next(csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig")))
+    date_key = day.replace("-", "")
+    if urlparse(info["feed_publisher_url"]).hostname not in {"www.ztm.waw.pl", "ztm.waw.pl"} or not info["feed_start_date"] <= date_key <= info["feed_end_date"]:
+        raise RuntimeError(f"ZTM feed does not cover {day}. Check {archive}")
+    for name in ["routes.txt", "trips.txt", "stops.txt", "stop_times.txt", "calendar.txt", "feed_info.txt"]:
         zipped.extract(name, gtfs_folder)
+    for name in ["calendar_dates.txt", "frequencies.txt"]:
+        if name in zipped.namelist():
+            zipped.extract(name, gtfs_folder)
+        else:
+            (gtfs_folder / name).unlink(missing_ok=True)
 
 subprocess.run([
     sys.executable,
     str(ROOT / "prepare_gtfs.py"),
     "--date", day,
-    "--feed-date", day
+    "--feed-date", gtfs_folder.name
 ], check=True)
 
-variables = [
-    "temperature_2m",
-    "relative_humidity_2m",
-    "precipitation",
-    "rain",
-    "snowfall",
-    "wind_speed_10m"
-]
-
-params = {
-    "latitude": 52.2297,
-    "longitude": 21.0122,
-    "start_date": day,
-    "end_date": day,
-    "hourly": ",".join(v + "_previous_day1" for v in variables),
-    "timezone": "Europe/Warsaw"
-}
-
-print("Downloading weather forecasts...", flush=True)
-
-url = (
-    "https://previous-runs-api.open-meteo.com/v1/forecast?"
-    + urlencode(params)
-)
-
-with urlopen(url, timeout=60) as response:
-    weather = json.load(response)
-
-weather_folder = ROOT / "data/raw/weather"
-weather_folder.mkdir(parents=True, exist_ok=True)
-
-with (weather_folder / f"weather_{day}.json").open(
-    "w", encoding="utf-8"
-) as file:
+weather = forecast(day)
+weather_folder = ROOT / "data/raw/weather/noaa"
+with (weather_folder / f"weather_{day}.json").open("w", encoding="utf-8") as file:
     json.dump(weather, file, indent=2)
-
-hourly = weather["hourly"]
-
-weather_rows = [
-    (
-        hour,
-        *[hourly[v + "_previous_day1"][i] for v in variables]
-    )
-    for i, hour in enumerate(hourly["time"])
-]
+weather_rows = [(hour, *(values["forecast_" + v] for v in FIELDS)) for hour, values in weather.items()]
 
 if not weather_rows or any(
     value is None

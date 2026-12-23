@@ -5,13 +5,14 @@ import json
 import math
 from pathlib import Path
 from collections import defaultdict, Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--date", default="2026-12-16")
 args = parser.parse_args()
 DAY = args.date
-TZ = timezone(timedelta(hours=1))
+TZ = ZoneInfo("Europe/Warsaw")
 
 ROOT = Path(__file__).resolve().parent
 GPS = ROOT / "data/raw/gps"
@@ -140,7 +141,9 @@ for path in files:
                         for dy in (-1, 0, 1):
                             k = (mode, line, brigade, gx+dx, gy+dy)
 
-                            for stop in index.get(k, []):
+                            unassigned = (mode, line, "", gx+dx, gy+dy)
+                            assigned = index.get(k)
+                            for stop in assigned or index.get(unassigned, []):
                                 trip, seq, sid, name, slat, slon, arrival, scheduled = stop
 
                                 if seq == 0:
@@ -148,7 +151,7 @@ for path in files:
 
                                 offset = now_s - scheduled
 
-                                if abs(offset) > 1800:
+                                if abs(offset) > (1800 if assigned and brigade else 150):
                                     continue
 
                                 d = distance(lat, lon, slat, slon)

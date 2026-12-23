@@ -1,7 +1,9 @@
 ﻿import csv
 from pathlib import Path
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+import argparse
 
 root = Path(__file__).resolve().parent
 source = root / "data/processed/arrival_candidates"
@@ -12,7 +14,10 @@ output.parent.mkdir(parents=True, exist_ok=True)
 rows = []
 stats = Counter()
 
-for day in ("2026-12-16", "2026-12-17"):
+parser = argparse.ArgumentParser()
+parser.add_argument("--dates", nargs="+", default=["2026-12-16","2026-12-17"])
+for day in parser.parse_args().dates:
+    datetime.strptime(day, "%Y-%m-%d")
     path = source / f"arrival_candidates_{day}.csv"
 
     with path.open(encoding="utf-8-sig") as f:
@@ -45,7 +50,7 @@ for row in rows:
     h, m, s = map(int, row["scheduled_arrival"].split(":"))
 
     scheduled = datetime.fromisoformat(row["service_date"]).replace(
-        tzinfo=timezone(timedelta(hours=1))
+        tzinfo=ZoneInfo("Europe/Warsaw")
     ) + timedelta(hours=h, minutes=m, seconds=s)
 
     observed = datetime.fromisoformat(row["observed_near_stop"])
